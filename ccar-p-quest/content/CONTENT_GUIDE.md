@@ -1,6 +1,6 @@
 # Guide de rédaction du contenu
 
-Ce guide fixe le format et le style de chaque niveau du jeu. Il sert à écrire les 100 premières questions et à en ajouter d'autres plus tard.
+Ce guide fixe le format et le style de chaque niveau du jeu. Il sert à écrire les 100 questions du socle et à en ajouter d'autres (voir « Contenu ajouté » plus bas).
 
 ## L'examen visé
 
@@ -90,12 +90,12 @@ Le guide d'examen officiel est distribué via l'Anthropic Partner Academy. La r�
 
 Règles de structure (vérifiées par `node scripts/validate.mjs`) :
 
-- `cards` : exactement 6 fiches. `warmup` : exactement 5 affirmations vrai/faux, avec au moins 2 vraies et 2 fausses.
-- `questions` : exactement 10, avec la répartition par domaine du plan ci-dessus.
+- `cards` : 6 fiches de socle, puis jusqu'à 4 fiches ajoutées. `warmup` : 5 affirmations de socle, puis jusqu'à 5 ajoutées ; au moins 2 vraies et 2 fausses, et pas plus de 2 d'écart entre les deux.
+- `questions` : 10 de socle, avec la répartition par domaine du plan ci-dessus, puis jusqu'à 10 ajoutées (`Q11` et suivantes), de domaine libre.
 - `type: "single"` : 4 options, `answer` contient 1 index. `type: "multi"` : 5 options, `answer` contient exactement 2 index, et la question finit par « (Select TWO.) ». Prévoir 2 questions `multi` par niveau.
 - Les index de `answer` commencent à 0. Le jeu mélange l'ordre des options à l'affichage. Varier quand même la position de la bonne réponse dans le fichier.
 - `id` : `LXX-QYY`, unique.
-- Chaque `source.url` pointe vers une page officielle qui existe (vérifiée avec `curl`).
+- Chaque `source.url` pointe vers une page officielle qui existe (vérifiée avec `curl`). Pour le contenu ajouté, l'URL est facultative : sans page officielle, on met seulement un `title` qui le dit.
 - Les guillemets doubles à l'intérieur d'un texte s'écrivent « » en français et ‘ ’ ou \" en anglais.
 
 ## Style des questions (le plus important)
@@ -122,3 +122,14 @@ Les questions doivent ressembler à celles d'un examen professionnel d'architect
 - `explanation` : le principe général à retenir.
 - `tip` : un réflexe court pour reconnaître ce type de question le jour J.
 - Garder les termes techniques en anglais quand c'est ainsi qu'ils apparaissent à l'examen (prompt caching, tool use, eval set, guardrails…).
+
+## Contenu ajouté (fiches 7+, affirmations 6+, questions Q11+)
+
+Le socle reste tel quel. Chaque étage reçoit en plus 2 fiches, 3 affirmations et 5 questions, sur la méthode d'architecte plutôt que sur le détail des API.
+
+- **Style** : énoncés plus courts, à la deuxième personne (« You are reviewing… », « Which response is most appropriate? »), options brèves et de longueurs proches.
+- **Familles de questions** : ordre des étapes (« Which TWO steps must be completed BEFORE… »), association d'un élément à sa catégorie (couche d'exécution, étape de la requête, type de corpus, public visé), choix du mécanisme le plus simple, diagnostic après un changement, affirmations à valider.
+- **Format grille** : l'examen peut présenter une grille « une réponse par ligne » (oui/non, ou trois catégories). Le jeu ne l'affiche pas : les lignes oui/non deviennent des affirmations d'échauffement, et les classements en catégories deviennent des questions « Select TWO ».
+- **Sources** : un lien officiel quand le thème en a un ; sinon `"source": { "title": "Méthode d’architecte (pas de page officielle associée)" }`.
+- **Tirage** : un combat prend 4 questions ajoutées et 6 du socle, en privilégiant les moins vues (`pickFightQuestions` dans `src/v2/js/00-core.js`). L'échauffement tire 6 fiches et 5 affirmations parmi toutes celles de l'étage.
+- La règle de longueur s'applique aussi : la bonne réponse est l'option la plus longue dans 2 questions ajoutées sur 5 au plus.

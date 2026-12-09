@@ -64,6 +64,23 @@
         "title": "Claude Managed Agents overview",
         "url": "https://platform.claude.com/docs/en/managed-agents/overview"
       }
+    },
+    {
+      "term": "MCP vs direct API vs agent-to-agent handoff",
+      "fr": "Deux critères font le choix. La portabilité : si l'intégration doit être réutilisée par plusieurs clients IA, MCP offre une interface standard. La forme de l'interaction : un appel unique, sans état et sensible à la latence vers une API stable se fait en appel direct, avec des identifiants à portée limitée ; un échange long, avec état, se confie à un handoff agent-à-agent. On prend le mécanisme le plus simple qui répond au besoin.",
+      "trap": "Choisir selon la familiarité de l'équipe, la qualité de la documentation ou le chiffrement en transit : ce dernier est obligatoire partout, donc il ne départage rien.",
+      "source": {
+        "title": "Connect Claude Code to tools via MCP",
+        "url": "https://code.claude.com/docs/en/mcp"
+      }
+    },
+    {
+      "term": "Per-user identity and actor attribution",
+      "fr": "Avec une clé partagée, tous les utilisateurs sont le même acteur pour le système appelé. Deux corrections vont ensemble : des jetons OAuth par utilisateur, à portée restreinte, et l'identité de l'initiateur inscrite dans chaque log d'appel d'outil. Les droits viennent de l'identité authentifiée, jamais du texte de la conversation.",
+      "trap": "Croire qu'un secret store règle le problème : la clé est mieux rangée, mais elle reste partagée.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
     }
   ],
   "warmup": [
@@ -91,6 +108,21 @@
       "statement": "Parallel tool use is disabled by default and must be enabled with a top-level request parameter.",
       "answer": false,
       "fr": "Faux. Le parallel tool use est actif par défaut. Pour le désactiver, on met disable_parallel_tool_use: true dans l'objet tool_choice, pas au niveau racine de la requête."
+    },
+    {
+      "statement": "The need to reuse one integration across several AI clients is a factor that points toward MCP.",
+      "answer": true,
+      "fr": "Vrai. La portabilité entre clients est le critère qui justifie une interface standard comme MCP."
+    },
+    {
+      "statement": "Whether traffic is encrypted in transit is a useful factor for choosing between MCP, a direct API call and an agent-to-agent handoff.",
+      "answer": false,
+      "fr": "Faux. Le chiffrement est obligatoire pour toutes les options : il ne permet pas de les départager."
+    },
+    {
+      "statement": "Moving a shared API key into a server-side secret store gives each end user a distinct identity in the audit trail.",
+      "answer": false,
+      "fr": "Faux. La clé reste partagée : il faut des jetons par utilisateur et l'identité de l'initiateur dans les logs."
     }
   ],
   "questions": [
@@ -432,6 +464,178 @@
       "source": {
         "title": "Workload Identity Federation",
         "url": "https://platform.claude.com/docs/en/manage-claude/workload-identity-federation"
+      }
+    },
+    {
+      "id": "L03-Q11",
+      "domain": "D3",
+      "type": "single",
+      "stem": "A platform team has built an integration with the company's ticketing system. The same integration must be reused by the support assistant, by engineers working in Claude Code and by a third-party AI client used by the field team. Which integration mechanism is the most appropriate?",
+      "options": [
+        {
+          "text": "A direct API call written separately inside each client's own tool-handling code.",
+          "why": "Faux. Trois implémentations à maintenir : on perd la réutilisation demandée."
+        },
+        {
+          "text": "An agent-to-agent handoff to a dedicated ticketing agent for every single lookup.",
+          "why": "Faux. Un agent de plus pour de simples consultations ajoute des sauts, du coût et de la latence."
+        },
+        {
+          "text": "A shared prompt template that tells each client how to format ticketing requests.",
+          "why": "Faux. Un gabarit de prompt n'est pas un mécanisme d'intégration : il n'expose aucune opération."
+        },
+        {
+          "text": "An MCP server that exposes the ticketing operations through one standardized interface.",
+          "why": "Juste. Le besoin est la portabilité entre plusieurs clients IA : c'est le cas d'usage de MCP."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "Quand une même intégration doit servir plusieurs clients IA, une interface standard réutilisable se justifie : un serveur MCP. Un appel direct convient à un appel unique et sans état depuis un seul client ; le handoff agent-à-agent convient aux échanges longs avec état.",
+      "tip": "« Reused across several AI clients » = MCP.",
+      "source": {
+        "title": "Connect Claude Code to tools via MCP",
+        "url": "https://code.claude.com/docs/en/mcp"
+      }
+    },
+    {
+      "id": "L03-Q12",
+      "domain": "D3",
+      "type": "multi",
+      "stem": "You are selecting the mechanism for one call from a quoting assistant to an internal tax-rate service that already exposes a stable HTTP API. Which TWO facts most support choosing a direct API call over MCP or an agent-to-agent handoff? (Select TWO.)",
+      "options": [
+        {
+          "text": "The interaction is a single stateless request with a tight latency budget.",
+          "why": "Juste. Appel unique, sans état, sensible à la latence : le profil de l'appel direct."
+        },
+        {
+          "text": "The service's API reference documentation is detailed and kept up to date.",
+          "why": "Faux. La documentation joue sur l'effort, pas sur le choix du mécanisme."
+        },
+        {
+          "text": "The team has already shipped two MCP servers and knows the SDK well.",
+          "why": "Faux. La familiarité de l'équipe n'est pas un critère d'architecture."
+        },
+        {
+          "text": "No other AI client needs to discover or reuse this integration.",
+          "why": "Juste. Sans besoin de portabilité, l'interface standard de MCP n'apporte rien ici."
+        },
+        {
+          "text": "Traffic between the assistant and the service is encrypted in transit.",
+          "why": "Faux. Le chiffrement est requis pour toutes les options : il ne départage rien."
+        }
+      ],
+      "answer": [
+        0,
+        3
+      ],
+      "explanation": "Deux facteurs guident le choix : la portabilité entre clients IA (vers MCP) et la forme de l'interaction (sans état et sensible à la latence vers l'appel direct ; avec état et de longue durée vers le handoff). Documentation, habitudes et chiffrement ne sont pas discriminants.",
+      "tip": "Deux critères seulement : portabilité et forme de l'interaction.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L03-Q13",
+      "domain": "D3",
+      "type": "single",
+      "stem": "After a scheduled maintenance window, a pricing pipeline starts receiving malformed JSON from its Claude step, and downstream parsing fails. No model change was announced. Which investigative step most directly isolates the root cause?",
+      "options": [
+        {
+          "text": "Clear the prompt cache and resubmit every pending request to flush any stale prefixes.",
+          "why": "Faux. On suppose une corruption du cache sans aucune preuve."
+        },
+        {
+          "text": "Compare the current prompt and output-schema configuration with the last known good version.",
+          "why": "Juste. La comparaison avec le dernier état sain révèle une dérive introduite par la maintenance."
+        },
+        {
+          "text": "Move the step to a different model tier in order to rule out a provider-side change.",
+          "why": "Faux. On ajoute une variable au lieu d'isoler la cause."
+        },
+        {
+          "text": "Raise max_tokens on the step in case the JSON is being truncated before it is complete.",
+          "why": "Faux. Utile seulement si la sortie brute montre une troncature ; rien ne l'indique encore."
+        }
+      ],
+      "answer": [
+        1
+      ],
+      "explanation": "Un défaut apparu juste après une maintenance se cherche d'abord dans ce qui a changé : on compare prompt et schéma de sortie avec la dernière version saine. L'étape complémentaire est de rejouer d'anciennes requêtes et de lire la sortie brute du modèle, avant tout parsing.",
+      "tip": "Panne après maintenance : diff avec le « last known good », puis rejouer et lire la sortie brute.",
+      "source": {
+        "title": "Structured outputs",
+        "url": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"
+      }
+    },
+    {
+      "id": "L03-Q14",
+      "domain": "D3",
+      "type": "single",
+      "stem": "A procurement assistant must pass a supplier-onboarding case to a specialist compliance capability. That work runs for hours, keeps its own state, asks follow-up questions and reports back when it is done. Which integration mechanism best fits this interaction?",
+      "options": [
+        {
+          "text": "A direct API call that blocks until the compliance check returns its final result.",
+          "why": "Faux. Un appel bloquant ne convient pas à un travail de plusieurs heures avec questions de suivi."
+        },
+        {
+          "text": "A single stateless tool call that is retried until the onboarding case is complete.",
+          "why": "Faux. Sans état, chaque essai repart de zéro : on perd le suivi du dossier."
+        },
+        {
+          "text": "An agent-to-agent handoff with task state tracked across the long-running exchange.",
+          "why": "Juste. Interaction longue, avec état et allers-retours : le profil du handoff agent-à-agent."
+        },
+        {
+          "text": "A larger system prompt that embeds the compliance rules in the procurement assistant.",
+          "why": "Faux. Cela supprime la capacité spécialisée au lieu de s'y connecter."
+        }
+      ],
+      "answer": [
+        2
+      ],
+      "explanation": "La forme de l'interaction décide : un appel unique et sans état se fait en direct ; un échange long, avec état et questions de suivi, se confie à un handoff agent-à-agent où l'état de la tâche est suivi.",
+      "tip": "« Stateful and longer-running » = agent-to-agent handoff.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L03-Q15",
+      "domain": "D5",
+      "type": "multi",
+      "stem": "An audit of an internal HR assistant finds two issues: (1) every employee's request reaches the HR system through one shared service credential, and (2) tool-call logs do not record who initiated each call. Which TWO mitigations directly address these findings? (Select TWO.)",
+      "options": [
+        {
+          "text": "Move the shared credential out of the prompt and into a server-side secret store.",
+          "why": "Faux. Bonne pratique, mais la clé reste partagée : tous les utilisateurs restent le même acteur."
+        },
+        {
+          "text": "Issue per-user OAuth tokens that carry scope-restricted permissions.",
+          "why": "Juste. Cela supprime l'identifiant partagé et limite les droits de chaque utilisateur."
+        },
+        {
+          "text": "Validate each structured output against a schema before any HR update.",
+          "why": "Faux. Contrôle utile, mais il répond à un autre problème."
+        },
+        {
+          "text": "Record the initiating user's identity on every tool-call log entry.",
+          "why": "Juste. C'est la piste d'audit manquante : chaque appel est attribué à son initiateur."
+        },
+        {
+          "text": "Apply role-based filtering at the retrieval layer before content reaches the model.",
+          "why": "Faux. Cela traite l'accès aux documents, pas l'identifiant partagé ni les logs."
+        }
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "explanation": "À deux constats, deux corrections ciblées : des jetons OAuth par utilisateur à portée restreinte remplacent la clé partagée, et l'attribution de l'acteur dans les logs d'appels d'outils rétablit la piste d'audit. Les autres mesures sont saines mais répondent à d'autres risques.",
+      "tip": "Associe chaque constat à sa correction ; écarte les bonnes pratiques hors sujet.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
       }
     }
   ]

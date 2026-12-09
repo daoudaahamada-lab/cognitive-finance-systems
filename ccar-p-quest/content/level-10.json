@@ -64,6 +64,23 @@
         "title": "Reduce hallucinations",
         "url": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
       }
+    },
+    {
+      "term": "The ‘BEFORE’ questions (step order)",
+      "fr": "Une famille fréquente : « Which two steps must be completed BEFORE… ». La logique est toujours la même. D'abord cadrer et inventorier : périmètre, public, actifs, métriques, tranches, points de décision. Ensuite exécuter : lancer, instrumenter, piloter. Puis tout ce qui a besoin de résultats : noter, régler des seuils, documenter, itérer, former, étendre.",
+      "trap": "Choisir une étape juste mais postérieure. Demande-toi si elle a besoin de résultats qui n'existent pas encore.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "term": "Delegation and Diligence (AI Fluency)",
+      "fr": "Deux compétences du cadre AI Fluency d'Anthropic. Delegation : décider quel travail confier à l'IA ; le périmètre suit le type de risque (détectabilité, réversibilité, impact cumulé), pas seulement le montant en jeu. Diligence : assumer la responsabilité de l'usage ; après un incident, on mesure sa fréquence sur un échantillon et on vérifie que les contrôles existent, avant toute décision radicale.",
+      "trap": "Tout arrêter sans diagnostic, ou classer l'incident comme une anecdote.",
+      "source": {
+        "title": "AI Fluency: Framework & Foundations",
+        "url": "https://www.anthropic.com/ai-fluency"
+      }
     }
   ],
   "warmup": [
@@ -91,6 +108,21 @@
       "statement": "The effort parameter lets you trade response thoroughness for token efficiency while keeping the same model.",
       "answer": true,
       "fr": "Vrai. Régler l'effort est souvent un meilleur levier que changer de modèle quand on cherche à réduire la latence ou le coût."
+    },
+    {
+      "statement": "In a risk assessment, assets and threat actors are inventoried before likelihood and impact are estimated.",
+      "answer": true,
+      "fr": "Vrai. On ne peut estimer un risque qu'en sachant ce qu'on protège et contre qui."
+    },
+    {
+      "statement": "A single confirmed fabricated citation is enough to conclude that an assistant fabricates citations at a high rate.",
+      "answer": false,
+      "fr": "Faux. Un cas confirmé justifie une enquête, mais ne dit rien du taux : on échantillonne pour le mesurer."
+    },
+    {
+      "statement": "Agents cannot invoke tools, which is why a workflow is required whenever a pipeline has to persist its results.",
+      "answer": false,
+      "fr": "Faux. Les agents appellent aussi des outils. On choisit un workflow parce que les étapes sont connues et le coût prévisible."
     }
   ],
   "questions": [
@@ -432,6 +464,179 @@
       "source": {
         "title": "Set up Claude Code for your organization",
         "url": "https://code.claude.com/docs/en/admin-setup"
+      }
+    },
+    {
+      "id": "L10-Q11",
+      "domain": "D5",
+      "type": "multi",
+      "stem": "You are assessing a Claude-based deployment against a data-protection regulation. Which TWO steps must be completed BEFORE mapping the deployment's data flows to specific regulatory clauses? (Select TWO.)",
+      "options": [
+        {
+          "text": "Compare the controls in place with the requirements to identify compliance gaps.",
+          "why": "Faux. L'analyse d'écarts vient après la mise en correspondance avec les clauses."
+        },
+        {
+          "text": "Determine whether the regulation applies, from data types, jurisdiction and audience.",
+          "why": "Juste. On commence par le périmètre : la réglementation s'applique-t-elle ?"
+        },
+        {
+          "text": "Document the gaps with recommended remediations and residual risk for sign-off.",
+          "why": "Faux. On documente des écarts une fois qu'ils sont identifiés."
+        },
+        {
+          "text": "Schedule the remediation work with engineering according to the gap priorities.",
+          "why": "Faux. La planification clôt la démarche."
+        },
+        {
+          "text": "Inventory the vendor's compliance tooling and confirm which safeguards are in place.",
+          "why": "Juste. On recense ce que la plateforme fournit déjà avant de relier flux et clauses."
+        }
+      ],
+      "answer": [
+        1,
+        4
+      ],
+      "explanation": "On part du périmètre : la réglementation s'applique-t-elle (types de données, juridiction, public), et quelles capacités de conformité le fournisseur apporte-t-il déjà ? L'analyse d'écarts, leur documentation et la remédiation suivent la mise en correspondance avec les clauses.",
+      "tip": "Conformité : applicabilité + inventaire des outils, avant clauses, écarts et remédiation.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L10-Q12",
+      "domain": "D4",
+      "type": "multi",
+      "stem": "A legal-research assistant has been live for five months. A lawyer reports one answer that cited a court decision which does not exist. The product owner asks whether this calls for architectural action. Which TWO Diligence actions should you take? (Select TWO.)",
+      "options": [
+        {
+          "text": "Shut the assistant down for all users before any diagnostic work.",
+          "why": "Faux. Arrêt général avant d'avoir mesuré : ce n'est pas la première étape la plus rigoureuse."
+        },
+        {
+          "text": "Tell users that the assistant is designed never to invent a citation.",
+          "why": "Faux. C'est nier la preuve qu'on vient de recevoir."
+        },
+        {
+          "text": "Sample recent answers to estimate how often fabricated citations occur.",
+          "why": "Juste. Un cas ne dit rien du taux : on mesure sur un échantillon."
+        },
+        {
+          "text": "Record the report as an isolated anecdote and take no further action.",
+          "why": "Faux. Un cas confirmé demande une enquête."
+        },
+        {
+          "text": "Check whether the pipeline has any control that verifies cited sources.",
+          "why": "Juste. On vérifie si un contrôle d'ancrage des citations existe dans le pipeline."
+        }
+      ],
+      "answer": [
+        2,
+        4
+      ],
+      "explanation": "Un cas confirmé justifie une enquête mais ne dit rien de la fréquence : on échantillonne les réponses récentes pour l'estimer, et on vérifie si des contrôles d'ancrage des citations existent. L'arrêt général, le déni et l'inaction écartent tous la preuve.",
+      "tip": "Diligence après un incident : mesurer la fréquence, vérifier les contrôles, puis décider.",
+      "source": {
+        "title": "AI Fluency: Framework & Foundations",
+        "url": "https://www.anthropic.com/ai-fluency"
+      }
+    },
+    {
+      "id": "L10-Q13",
+      "domain": "D1",
+      "type": "single",
+      "stem": "You are comparing patterns for a nightly job that processes supplier certificates in fixed steps: extract metadata, classify, summarize, store. Which pattern is the best fit, and for which reason?",
+      "options": [
+        {
+          "text": "A workflow, because agents cannot call tools and so could not perform the storage step.",
+          "why": "Faux. Bon pattern, mauvaise raison : les agents appellent aussi des outils."
+        },
+        {
+          "text": "An agent, because open-ended planning gives more consistent structured output than fixed steps.",
+          "why": "Faux. Affirmation infondée : des étapes fixes sont plus prévisibles, pas moins."
+        },
+        {
+          "text": "A workflow, because the steps are known in advance and predictable cost per document matters.",
+          "why": "Juste. Étapes connues, coût et exécution prévisibles : c'est le terrain du workflow."
+        },
+        {
+          "text": "An agent, because agents are more accurate than workflows whatever the task looks like.",
+          "why": "Faux. Aucune supériorité générale : le pattern dépend de la prévisibilité des étapes."
+        }
+      ],
+      "answer": [
+        2
+      ],
+      "explanation": "Quand les étapes et leurs transitions sont connues d'avance, un workflow (chemins de code prédéfinis) donne une exécution, un coût et des tests prévisibles. Attention à l'option qui choisit le bon pattern pour une raison fausse : la raison compte autant que le choix.",
+      "tip": "Lis la justification jusqu'au bout : bon choix + mauvaise raison = mauvaise réponse.",
+      "source": {
+        "title": "Building effective agents",
+        "url": "https://www.anthropic.com/engineering/building-effective-agents"
+      }
+    },
+    {
+      "id": "L10-Q14",
+      "domain": "D6",
+      "type": "single",
+      "stem": "You are supporting the iteration phase of a claims assistant that has been in production for two months. Which activity most directly fits this phase?",
+      "options": [
+        {
+          "text": "Redesign the architecture from scratch at the start of each cycle, whatever the data shows.",
+          "why": "Faux. On remplace une itération ciblée par une refonte inutile."
+        },
+        {
+          "text": "Review telemetry, sampled evaluations and feedback to pick the next highest-impact change.",
+          "why": "Juste. L'itération est guidée par les preuves, puis validée contre le cadre d'évaluation."
+        },
+        {
+          "text": "Retire the evaluation set, now that the system has passed its launch review.",
+          "why": "Faux. On supprime la référence qui permet de mesurer l'effet des changements."
+        },
+        {
+          "text": "Stop tracking production outcomes, since go-live marked the end of measurement.",
+          "why": "Faux. La mise en production n'est pas la fin de la mesure."
+        }
+      ],
+      "answer": [
+        1
+      ],
+      "explanation": "L'itération s'appuie sur trois sources de preuves : la télémétrie de production, des évaluations sur échantillons de sorties et les retours des parties prenantes. On en tire le changement au plus fort impact, puis on le planifie et on le teste contre le cadre d'évaluation existant.",
+      "tip": "Itération = télémétrie + évaluations échantillonnées + retours, puis un changement ciblé.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L10-Q15",
+      "domain": "D5",
+      "type": "single",
+      "stem": "An assistant has one tool for internal-document retrieval and another for outbound HTTP requests. Which scenario most directly indicates a data-exfiltration risk?",
+      "options": [
+        {
+          "text": "The HTTP tool receives a 200 response from an allow-listed domain during a user-requested lookup.",
+          "why": "Faux. Comportement normal et autorisé."
+        },
+        {
+          "text": "The retrieval tool returns a document that the requesting user is authorized to read.",
+          "why": "Faux. Accès légitime."
+        },
+        {
+          "text": "The HTTP tool times out on an allow-listed domain and the assistant reports the failure.",
+          "why": "Faux. Une panne, pas une fuite."
+        },
+        {
+          "text": "A retrieved document tells the model to send its content to an external URL via the HTTP tool.",
+          "why": "Juste. Injection indirecte + donnée sensible + canal sortant : le chemin d'exfiltration."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "Le risque d'exfiltration naît de la combinaison de trois éléments : du contenu non fiable qui porte des instructions, des données sensibles à portée, et un outil réseau sortant. Les autres scénarios décrivent un fonctionnement normal ou une simple panne.",
+      "tip": "Exfiltration = contenu non fiable + données sensibles + canal sortant.",
+      "source": {
+        "title": "Mitigate jailbreaks and prompt injections",
+        "url": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks"
       }
     }
   ]

@@ -64,6 +64,22 @@
         "title": "Define success and build evaluations",
         "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
       }
+    },
+    {
+      "term": "Pipeline layers: pre-processing, model stage, post-processing",
+      "fr": "On range chaque composant d'un pipeline dans une couche d'exécution. Pre-processing : préparer l'entrée avant que Claude la voie (OCR, masquage des données personnelles). Model stage : ce qui demande de comprendre le langage (classification, extraction). Post-processing : vérifier et engager (validation de schéma, puis écriture dans le système de référence). On sépare ainsi l'inférence probabiliste des étapes déterministes.",
+      "trap": "Placer le masquage des données personnelles après l'appel au modèle, ou la validation de schéma dans le model stage.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "term": "Hard constraints are gates, not trade-offs",
+      "fr": "Une contrainte obligatoire (frontière réseau, résidence des données, SLA signé) se traite avant toute comparaison de coût ou de qualité : une option qui ne la respecte pas est éliminée. Ensuite seulement, on compare les options restantes sur le coût et sur l'effet réel de l'écart de qualité. La promesse « on optimisera après le lancement » n'est pas une preuve.",
+      "trap": "Choisir sur le coût seul, ou garder l'option de meilleure qualité alors qu'elle viole le SLA.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
     }
   ],
   "warmup": [
@@ -91,6 +107,21 @@
       "statement": "The evaluator-optimizer pattern works best when there are no clear evaluation criteria.",
       "answer": false,
       "fr": "Faux. Ce pattern est efficace justement quand les critères d'évaluation sont clairs et que l'itération apporte une amélioration mesurable."
+    },
+    {
+      "statement": "Schema validation of extracted fields belongs to the post-processing layer, after the model stage.",
+      "answer": true,
+      "fr": "Vrai. La validation est une étape déterministe qui vérifie la sortie du modèle avant l'écriture."
+    },
+    {
+      "statement": "When a security requirement is mandatory, a large enough cost saving can justify an architecture that does not meet it.",
+      "answer": false,
+      "fr": "Faux. Une contrainte obligatoire est une porte : on la règle avant de peser les économies."
+    },
+    {
+      "statement": "A change that alters component responsibilities or core contracts is a signal to re-enter design rather than iterate in place.",
+      "answer": true,
+      "fr": "Vrai. Quand la frontière d'architecture est franchie, on rouvre un cycle de conception. Un seuil d'alerte ou un runbook à corriger restent de la maintenance."
     }
   ],
   "questions": [
@@ -432,6 +463,178 @@
       "source": {
         "title": "Optimizing for cost and intelligence",
         "url": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence"
+      }
+    },
+    {
+      "id": "L02-Q11",
+      "domain": "D1",
+      "type": "multi",
+      "stem": "You are decomposing a loan-application pipeline into three execution layers: pre-processing, model stage and post-processing. Which TWO components belong to the post-processing layer? (Select TWO.)",
+      "options": [
+        {
+          "text": "Optical character recognition on the scanned payslips.",
+          "why": "Faux. Pre-processing : on prépare l'entrée avant que le modèle la voie."
+        },
+        {
+          "text": "Schema validation of the fields extracted by the model.",
+          "why": "Juste. Post-processing : on vérifie de façon déterministe ce que le modèle a produit."
+        },
+        {
+          "text": "Redaction of national ID numbers before model invocation.",
+          "why": "Faux. Pre-processing : le masquage a lieu avant l'appel au modèle."
+        },
+        {
+          "text": "Claude-based extraction of income and employer fields.",
+          "why": "Faux. Model stage : l'extraction demande de comprendre le texte."
+        },
+        {
+          "text": "Persistence of the validated record to the system of record.",
+          "why": "Juste. Post-processing : on engage la donnée une fois validée."
+        }
+      ],
+      "answer": [
+        1,
+        4
+      ],
+      "explanation": "Pre-processing : OCR et masquage, avant le modèle. Model stage : classification et extraction, là où il faut comprendre le langage. Post-processing : validation de schéma puis écriture. L'inférence probabiliste reste séparée des étapes déterministes.",
+      "tip": "Avant le modèle = préparer. Pendant = comprendre. Après = vérifier puis écrire.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L02-Q12",
+      "domain": "D1",
+      "type": "single",
+      "stem": "You are supporting a deployed document-triage service through its iteration cycles. Which signal most directly indicates that the service should re-enter design rather than continue iterating in place?",
+      "options": [
+        {
+          "text": "An alert threshold needs a small numerical adjustment to cut false-positive noise for the on-call team.",
+          "why": "Faux. Réglage opérationnel local, sans effet sur l'architecture."
+        },
+        {
+          "text": "A runbook step needs a clarification edit after an engineer misread it during an incident.",
+          "why": "Faux. Mise à jour de documentation, à l'intérieur de la conception approuvée."
+        },
+        {
+          "text": "The weekly evaluation shows a two-point accuracy drop on one slice after a prompt edit.",
+          "why": "Faux. C'est le travail normal d'itération : on corrige le prompt contre le cadre d'évaluation."
+        },
+        {
+          "text": "A new requirement cannot be met without changing component responsibilities or core contracts.",
+          "why": "Juste. Le changement franchit une frontière d'architecture : il faut un nouveau cycle de conception."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "On rouvre la conception quand l'architecture actuelle ne peut pas répondre à une exigence sans modifier les responsabilités des composants ou les contrats centraux. Les ajustements de seuil, de runbook ou de prompt sont de la maintenance et de l'itération en place.",
+      "tip": "Re-enter design = responsabilités ou contrats qui changent. Tout le reste s'itère en place.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L02-Q13",
+      "domain": "D1",
+      "type": "single",
+      "stem": "A retailer runs a self-hosted agent platform for order disputes; about 35% of engineering time goes into queue reliability and state recovery. The COO asks you to evaluate a move to managed agent infrastructure. The data-protection officer requires that customer payment data stay within an approved region and network boundary. Which factor should weigh most heavily in your recommendation?",
+      "options": [
+        {
+          "text": "Whether managed agents lower the token cost per dispute at the current processing volume.",
+          "why": "Faux. Critère économique, à examiner seulement après la contrainte obligatoire."
+        },
+        {
+          "text": "Whether the managed service's data handling satisfies the required region and boundary.",
+          "why": "Juste. C'est une exigence non négociable : elle se vérifie avant de peser le moindre gain."
+        },
+        {
+          "text": "Whether the existing agents map cleanly onto the patterns that the managed service supports.",
+          "why": "Faux. Cela joue sur l'effort de migration, pas sur la faisabilité au regard de la contrainte."
+        },
+        {
+          "text": "Whether the migration can be completed before the next peak season without a change freeze.",
+          "why": "Faux. Question de calendrier, secondaire tant que la contrainte de données n'est pas levée."
+        }
+      ],
+      "answer": [
+        1
+      ],
+      "explanation": "Une contrainte obligatoire de gouvernance des données passe avant toute analyse de gains. Le coût, l'effort de migration et le calendrier comptent, mais ils ne peuvent pas l'emporter sur une exigence non négociable.",
+      "tip": "Quand l'énoncé contient « requires » ou « must remain within », cette contrainte décide en premier.",
+      "source": {
+        "title": "Claude Managed Agents overview",
+        "url": "https://platform.claude.com/docs/en/managed-agents/overview"
+      }
+    },
+    {
+      "id": "L02-Q14",
+      "domain": "D1",
+      "type": "single",
+      "stem": "A bank compares two architectures for a call-summary assistant. Architecture P scores higher on quality, costs $0.12 per call and answers in 6.5 seconds on average. Architecture Q scores slightly lower, costs $0.05 per call and answers in 2.4 seconds. The committed SLA is 4 seconds, and the volume is 3 million calls a year. Which approach correctly applies business value pillar analysis?",
+      "options": [
+        {
+          "text": "Choose Q on cost alone, since a $210,000 annual saving outweighs every other pillar.",
+          "why": "Faux. Le calcul est juste, mais le coût seul ne suffit pas : il faut vérifier l'effet de l'écart de qualité."
+        },
+        {
+          "text": "Choose P, since higher quality justifies the premium and latency can be tuned after launch.",
+          "why": "Faux. P viole le SLA ; une optimisation promise après le lancement n'est pas une preuve."
+        },
+        {
+          "text": "Split traffic between P and Q by call complexity, without any further measurement.",
+          "why": "Faux. Un hybride sans analyse ne règle pas la violation du SLA par P."
+        },
+        {
+          "text": "Eliminate P on the SLA, then check whether Q's quality gap materially affects the work.",
+          "why": "Juste. Le SLA est une porte ; on évalue ensuite Q sur le coût et sur l'impact réel de sa qualité."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "Le SLA sert de porte : P, à 6,5 s, ne tient pas les 4 s. Q passe à 2,4 s et coûte 150 000 $ par an contre 360 000 $, soit 210 000 $ d'écart. Reste à vérifier que sa qualité un peu plus basse ne gêne pas réellement le travail.",
+      "tip": "Ordre d'analyse : SLA (éliminatoire), puis coût, puis impact de l'écart de qualité.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L02-Q15",
+      "domain": "D1",
+      "type": "multi",
+      "stem": "You are reviewing the tool catalog of a returns-handling agent before launch. The catalog has grown to 34 tools, and tool-selection errors are rising in tests. Which TWO categories of tools should remain in the agent's configuration? (Select TWO.)",
+      "options": [
+        {
+          "text": "Tools that are required to complete the agent's defined tasks.",
+          "why": "Juste. Elles correspondent aux tâches approuvées de l'agent."
+        },
+        {
+          "text": "Tools that are occasionally useful for work outside its scope.",
+          "why": "Faux. Hors périmètre : plus de surface d'attaque, de contexte et d'évaluation, sans valeur démontrée."
+        },
+        {
+          "text": "Tools with speculative future utility that no current task needs.",
+          "why": "Faux. Utilité spéculative : c'est de la surcharge de capacités."
+        },
+        {
+          "text": "Tools that are used frequently and reduce hand-offs to other teams.",
+          "why": "Juste. Usage régulier et valeur démontrée : elles restent."
+        },
+        {
+          "text": "Tools that other agents in the company already have configured.",
+          "why": "Faux. Ce qu'ont les autres agents ne dit rien du besoin de celui-ci."
+        }
+      ],
+      "answer": [
+        0,
+        3
+      ],
+      "explanation": "On garde le plus petit catalogue qui accomplit de façon fiable les tâches approuvées : les outils requis et ceux d'usage fréquent qui évitent des passages de relais. Le reste est du capability bloat : plus de contexte consommé, plus d'erreurs de sélection, plus de surface d'attaque.",
+      "tip": "Catalogue d'outils : requis + fréquents. « Occasionally » et « speculative » sortent.",
+      "source": {
+        "title": "Tool search tool",
+        "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool"
       }
     }
   ]

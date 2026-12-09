@@ -64,6 +64,24 @@
         "title": "Context windows",
         "url": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
       }
+    },
+    {
+      "term": "Token management by request stage",
+      "fr": "Les tactiques d'économie de tokens se rangent en trois moments. Input preparation : choisir ce qui entre (résumer l'historique devenu inutile, couper les passages récupérés aux extraits utiles). Prompt construction : ordonner le prompt (contenu stable et répété en tête, dans un préfixe cacheable ; contenu propre à la requête à la fin). Output handling : après la génération (valider la sortie contre le schéma, la persister pour l'aval et l'audit).",
+      "trap": "Ranger la validation de schéma dans la construction du prompt, ou le résumé d'historique dans le traitement de la sortie.",
+      "source": {
+        "title": "Prompt caching",
+        "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+      }
+    },
+    {
+      "term": "One coherent instruction policy",
+      "fr": "Un system prompt doit porter une seule politique. Si une section dit « ne réponds qu'à partir des sources » et une autre « comble les manques », le modèle tranche différemment selon la requête et la version. La correction consiste à supprimer ou réécrire la consigne en trop, pour que tout le prompt aille dans le même sens.",
+      "trap": "Garder les deux consignes et ajouter une ligne « applique la plus adaptée », ou baisser la température pour masquer le conflit.",
+      "source": {
+        "title": "Prompting best practices",
+        "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+      }
     }
   ],
   "warmup": [
@@ -91,6 +109,21 @@
       "statement": "On current Claude models, prefilling the assistant turn with an opening brace is the recommended way to force JSON output.",
       "answer": false,
       "fr": "Faux. Le prefill du dernier tour assistant n'est plus supporté sur les modèles récents (erreur 400). Pour garantir un format JSON, on utilise les structured outputs avec un schéma."
+    },
+    {
+      "statement": "Ordering a prompt so that stable, cacheable content comes before per-request content is a prompt-construction tactic.",
+      "answer": true,
+      "fr": "Vrai. L'ordre des sections et la frontière du cache se décident à la construction du prompt : le stable d'abord, le variable à la fin."
+    },
+    {
+      "statement": "When two instructions in a system prompt conflict, the recommended fix is to add a line asking the model to apply whichever fits best.",
+      "answer": false,
+      "fr": "Faux. Le conflit reste dans le prompt. On supprime ou on réécrit l'une des deux consignes pour obtenir une politique unique."
+    },
+    {
+      "statement": "The most recently announced model is, by default, the right choice for a production workload.",
+      "answer": false,
+      "fr": "Faux. Ni la nouveauté ni la puissance brute ne suffisent : on confirme le choix par une évaluation sur un échantillon représentatif de la charge réelle."
     }
   ],
   "questions": [
@@ -432,6 +465,181 @@
       "source": {
         "title": "Building effective agents",
         "url": "https://www.anthropic.com/engineering/building-effective-agents"
+      }
+    },
+    {
+      "id": "L01-Q11",
+      "domain": "D2",
+      "type": "single",
+      "stem": "You are reviewing a peer's draft system prompt for a policy assistant. One section says to answer only from the supplied policy excerpts; another says to always give a complete answer, filling any gaps from general knowledge. Test outputs are inconsistent from one run to the next. Which response is most appropriate?",
+      "options": [
+        {
+          "text": "Add a closing line telling the model to apply whichever of the two instructions fits each request best.",
+          "why": "Faux. La contradiction reste écrite : le modèle continue d'arbitrer au cas par cas, donc de varier."
+        },
+        {
+          "text": "Lower the temperature to 0 so that the model resolves the conflict the same way on every request.",
+          "why": "Faux. La température agit sur la variance, pas sur le conflit. Le prompt reste incohérent, y compris pour la prochaine version du modèle."
+        },
+        {
+          "text": "Rewrite the gap-filling section so that the whole prompt consistently limits answers to the excerpts.",
+          "why": "Juste. On lève la contradiction à la source : le modèle reçoit une seule politique d'ancrage, cohérente d'un bout à l'autre."
+        },
+        {
+          "text": "Keep both sections and add few-shot examples so that the model can infer which instruction should win.",
+          "why": "Faux. Des exemples ne corrigent pas deux consignes opposées ; ils ajoutent un troisième signal à interpréter."
+        }
+      ],
+      "answer": [
+        2
+      ],
+      "explanation": "Deux consignes contradictoires donnent des sorties incohérentes selon la requête et la version du modèle. La bonne réaction est de résoudre le conflit explicitement, en supprimant ou en réécrivant la consigne en trop. Une méta-consigne de priorité, la température ou des exemples laissent le conflit en place.",
+      "tip": "Consignes contradictoires : on corrige le prompt, on ne demande pas au modèle d'arbitrer.",
+      "source": {
+        "title": "Prompting best practices",
+        "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+      }
+    },
+    {
+      "id": "L01-Q12",
+      "domain": "D2",
+      "type": "multi",
+      "stem": "You are classifying token-management tactics for a contract Q&A service by the stage of the request lifecycle where each one applies: input preparation, prompt construction, or output handling. Which TWO tactics belong to prompt construction? (Select TWO.)",
+      "options": [
+        {
+          "text": "Summarize earlier conversation turns once the full history is no longer needed.",
+          "why": "Faux. C'est de l'input preparation : on décide quel historique entre dans la requête."
+        },
+        {
+          "text": "Move stable, repeated instructions into a cacheable prefix at the head of the prompt.",
+          "why": "Juste. Placer le contenu stable dans un préfixe cacheable relève de la construction du prompt."
+        },
+        {
+          "text": "Trim each retrieved passage down to the spans relevant to the user's question.",
+          "why": "Faux. C'est de l'input preparation : on réduit les éléments de preuve avant de construire le prompt."
+        },
+        {
+          "text": "Order the sections so that cacheable content sits before per-request content.",
+          "why": "Juste. L'ordre des sections fixe la frontière du cache : c'est une décision de construction du prompt."
+        },
+        {
+          "text": "Validate the structured output against the expected schema before it is stored.",
+          "why": "Faux. C'est de l'output handling : cela se passe après la génération."
+        }
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "explanation": "Input preparation : ce qui entre dans la requête (résumer l'historique, couper les passages). Prompt construction : l'ordre et les frontières de cache (préfixe stable en tête, contenu variable ensuite). Output handling : ce qui suit la génération (validation de schéma, persistance, audit).",
+      "tip": "Cache et ordre des sections = prompt construction. Résumer et couper = input preparation. Valider et stocker = output handling.",
+      "source": {
+        "title": "Prompt caching",
+        "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+      }
+    },
+    {
+      "id": "L01-Q13",
+      "domain": "D2",
+      "type": "multi",
+      "stem": "A peer team has written down the principles it used to select a model for a new invoice-coding service. You are asked to review them before the design is approved. Which TWO statements about model selection are generally accurate? (Select TWO.)",
+      "options": [
+        {
+          "text": "The most capable model is the right choice, whatever the profile of the workload.",
+          "why": "Faux. La puissance brute n'est pas un critère suffisant : on équilibre capacité, vitesse et coût selon la charge."
+        },
+        {
+          "text": "A heavier-reasoning model typically costs more and answers more slowly on the same input.",
+          "why": "Juste. Plus de raisonnement, c'est plus de calcul : coût et latence montent pour une même entrée."
+        },
+        {
+          "text": "The most recently announced model is the sound default for production decisions.",
+          "why": "Faux. La date d'annonce ne dit rien de l'adéquation à votre charge."
+        },
+        {
+          "text": "A selection is confirmed by evaluating a representative sample of the target workload.",
+          "why": "Juste. C'est la base d'une décision : mesurer sur vos propres données, pas sur une réputation."
+        },
+        {
+          "text": "A model choice made at design time should not be revisited once the service is live.",
+          "why": "Faux. Les charges et les modèles évoluent : le choix se réévalue avec la même évaluation."
+        }
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "explanation": "Choisir un modèle, c'est équilibrer capacité, vitesse et coût pour une charge donnée, puis confirmer par une évaluation sur un échantillon représentatif. Les modèles plus lourds coûtent plus cher et répondent plus lentement. Ni la puissance maximale ni la nouveauté ne sont des critères valables seuls.",
+      "tip": "Sélection de modèle : méfie-toi de « always », « whatever » et « most recent ». La réponse passe par une évaluation représentative.",
+      "source": {
+        "title": "Choosing the right model",
+        "url": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model"
+      }
+    },
+    {
+      "id": "L01-Q14",
+      "domain": "D2",
+      "type": "single",
+      "stem": "After a model-version upgrade, a grounded benefits assistant starts adding claims that the retrieved plan documents do not support. The retrieval results themselves are unchanged. Which mitigation is most directly targeted at this failure mode?",
+      "options": [
+        {
+          "text": "Treat retrieved documents as untrusted and screen them with input classifiers at ingestion time.",
+          "why": "Faux. C'est la réponse à du contenu malveillant (injection), pas à un défaut d'ancrage factuel."
+        },
+        {
+          "text": "Score every new model version against a stable evaluation set before it reaches production.",
+          "why": "Faux. Bonne pratique, mais elle détecte la régression sans l'empêcher : ce n'est pas une mitigation du défaut."
+        },
+        {
+          "text": "Raise the retrieval depth so that more plan passages are placed in the context for each answer.",
+          "why": "Faux. La récupération n'a pas changé et rien n'indique qu'elle soit en cause."
+        },
+        {
+          "text": "Constrain answers to source-supported content, require citations, and add a verification step.",
+          "why": "Juste. On contraint la génération aux sources, on rend l'attribution visible et on vérifie chaque affirmation."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "C'est un défaut de groundedness : le modèle affirme plus que ses sources. La mitigation directe agit sur la génération : limiter les réponses au contenu soutenu par les sources, exiger des citations, ajouter une étape de vérification. Un jeu d'évaluation détecte le problème, il ne le corrige pas.",
+      "tip": "« Claims not supported by the sources » : contraindre aux sources + citations + vérification.",
+      "source": {
+        "title": "Reduce hallucinations",
+        "url": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+      }
+    },
+    {
+      "id": "L01-Q15",
+      "domain": "D2",
+      "type": "single",
+      "stem": "A claims assistant's cost per request keeps rising during long conversations, because the full transcript is resent on every turn. Earlier turns are rarely needed word for word. Which tactic addresses this at the input-preparation stage?",
+      "options": [
+        {
+          "text": "Summarize the older turns and keep only the most recent ones verbatim in each request.",
+          "why": "Juste. On décide de ce qui entre dans la requête : l'historique ancien est résumé, le récent reste intact."
+        },
+        {
+          "text": "Validate each reply against a JSON schema before it is displayed to the claims adjuster.",
+          "why": "Faux. C'est de l'output handling, sans effet sur le volume d'entrée."
+        },
+        {
+          "text": "Place the adjuster's new question ahead of the stable instructions at the top of the prompt.",
+          "why": "Faux. C'est une décision de construction du prompt, et elle casse le préfixe cacheable."
+        },
+        {
+          "text": "Raise max_tokens so that the model can restate the earlier context inside its own reply.",
+          "why": "Faux. On augmente la sortie sans réduire l'entrée : le coût monte encore."
+        }
+      ],
+      "answer": [
+        0
+      ],
+      "explanation": "L'input preparation décide quel historique et quelles preuves entrent dans la requête. Quand l'historique complet n'est plus nécessaire, on résume les tours anciens et on garde les récents tels quels. Les autres options agissent sur la sortie ou sur l'ordre du prompt.",
+      "tip": "Historique qui gonfle : résumer les anciens tours (input preparation).",
+      "source": {
+        "title": "Context windows",
+        "url": "https://platform.claude.com/docs/en/build-with-claude/context-windows"
       }
     }
   ]

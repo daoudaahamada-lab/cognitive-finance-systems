@@ -64,6 +64,24 @@
         "title": "Monitoring",
         "url": "https://code.claude.com/docs/en/monitoring-usage"
       }
+    },
+    {
+      "term": "Rolling out a standard configuration",
+      "fr": "L'ordre d'un déploiement de configuration Claude Code : 1) repérer les workflows des équipes, les frontières de sécurité et ce qui relève de la configuration managed ou du projet ; 2) définir la baseline projet (serveurs MCP, règles de permission, subagents) ; 3) piloter avec un petit groupe ; 4) ajuster sur les constats du pilote et stabiliser ; 5) étendre aux autres équipes avec documentation, formation et canal de support. Les réglages critiques pour la sécurité vont en managed ; les préférences personnelles restent en user.",
+      "trap": "Former toute l'organisation ou étendre aux autres équipes avant le pilote.",
+      "source": {
+        "title": "Set up Claude Code for your organization",
+        "url": "https://code.claude.com/docs/en/admin-setup"
+      }
+    },
+    {
+      "term": "Diagnosing Claude Code and MCP issues",
+      "fr": "Une boîte à outils de diagnostic contient des actions qui produisent des preuves lisibles : reproduire avec un cas minimal en changeant une variable à la fois ; lister les serveurs MCP et lire leur état (`claude mcp list`, `claude mcp get`, `/mcp`). Deux cas typiques : un serveur qui échoue au premier lancement puis fonctionne, après une fenêtre d'autorisation système, se documente dans l'onboarding ; un contexte très rempli avant le premier message vient des définitions d'outils MCP chargées d'emblée.",
+      "trap": "Revenir tout de suite à la version précédente ou ouvrir un ticket avant d'avoir reproduit et recueilli des preuves.",
+      "source": {
+        "title": "Connect Claude Code to tools via MCP",
+        "url": "https://code.claude.com/docs/en/mcp"
+      }
     }
   ],
   "warmup": [
@@ -91,6 +109,21 @@
       "statement": "Running claude -p in a repository shows the workspace trust dialog before any project hooks are executed.",
       "answer": false,
       "fr": "Faux. Une session -p n'affiche ni la boîte de dialogue de confiance ni l'approbation des serveurs MCP du projet. Sans --bare, elle exécute les hooks de .claude/settings.json et connecte les serveurs de .mcp.json."
+    },
+    {
+      "statement": "A project-scope .mcp.json file committed to the repository gives every engineer on the project the same MCP server definitions.",
+      "answer": true,
+      "fr": "Vrai. Le scope projet se partage par le dépôt : tout le monde reçoit la même configuration au clone."
+    },
+    {
+      "statement": "For AI-assisted pull-request review, Claude Code should merge the pull request itself once its analysis finds no issue.",
+      "answer": false,
+      "fr": "Faux. Claude Code publie son analyse en commentaire ; l'approbation reste humaine, sous les règles de protection de branche."
+    },
+    {
+      "statement": "Storing the team's shared API key in the committed project settings file is a sound way to give every engineer the same credential.",
+      "answer": false,
+      "fr": "Faux. Un secret dans un fichier versionné est une faute de gestion des identifiants."
     }
   ],
   "questions": [
@@ -432,6 +465,180 @@
       "source": {
         "title": "Run Claude Code programmatically",
         "url": "https://code.claude.com/docs/en/headless"
+      }
+    },
+    {
+      "id": "L09-Q11",
+      "domain": "D7",
+      "type": "single",
+      "stem": "An engineer reports that a Claude Code session shows about 45,000 tokens of context in use before any message has been typed. The project connects 14 MCP servers, and tool search has been turned off. Which root cause is most likely?",
+      "options": [
+        {
+          "text": "The session history from the previous day is replayed at the start of each session.",
+          "why": "Faux. Une nouvelle session ne recharge pas l'historique de la veille."
+        },
+        {
+          "text": "The tool definitions of every MCP server are loaded into the context up front.",
+          "why": "Juste. Sans tool search, tous les schémas d'outils entrent dans le contexte dès le départ."
+        },
+        {
+          "text": "The model reserves part of the window for its own default behaviors and habits.",
+          "why": "Faux. Le modèle ne consomme pas de contexte par « préférence »."
+        },
+        {
+          "text": "The IDE's display settings turn rendered output into additional context tokens.",
+          "why": "Faux. L'affichage ne produit aucun token envoyé au modèle."
+        }
+      ],
+      "answer": [
+        1
+      ],
+      "explanation": "Le contexte initial contient le system prompt, les instructions du projet et les définitions d'outils sous forme de schémas. Avec beaucoup de serveurs MCP et sans tool search, tous les schémas sont chargés d'emblée : des dizaines de milliers de tokens avant le premier message.",
+      "tip": "Contexte plein avant le premier message : pense aux définitions d'outils MCP.",
+      "source": {
+        "title": "Connect Claude Code to tools via MCP",
+        "url": "https://code.claude.com/docs/en/mcp"
+      }
+    },
+    {
+      "id": "L09-Q12",
+      "domain": "D7",
+      "type": "multi",
+      "stem": "You are rolling out a standard Claude Code configuration to a 90-engineer department and must finish the planning first. Which TWO steps must be completed BEFORE piloting the configuration with a small group? (Select TWO.)",
+      "options": [
+        {
+          "text": "Refine the configuration on the pilot findings and stabilize the baseline.",
+          "why": "Faux. Il faut les constats du pilote : c'est après."
+        },
+        {
+          "text": "Identify workflows, security boundaries, and what belongs in managed versus project scope.",
+          "why": "Juste. Découverte et frontières : la première étape du déploiement."
+        },
+        {
+          "text": "Extend the configuration to the other teams, with documentation and a support channel.",
+          "why": "Faux. L'extension vient une fois la baseline stabilisée."
+        },
+        {
+          "text": "Define the project-scope baseline: MCP servers, permission rules and subagents.",
+          "why": "Juste. On conçoit la baseline avant de la piloter."
+        },
+        {
+          "text": "Train every engineer in the department on the new configuration.",
+          "why": "Faux. La formation générale accompagne l'extension, pas la préparation du pilote."
+        }
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "explanation": "Cycle de déploiement : découverte et frontières, conception de la baseline, pilote restreint, ajustement, puis extension avec formation et support. Seules les deux premières étapes précèdent le pilote.",
+      "tip": "Avant un pilote : comprendre (workflows, frontières) et définir (baseline).",
+      "source": {
+        "title": "Set up Claude Code for your organization",
+        "url": "https://code.claude.com/docs/en/admin-setup"
+      }
+    },
+    {
+      "id": "L09-Q13",
+      "domain": "D7",
+      "type": "single",
+      "stem": "A team wants Claude Code to help investigate data issues directly against the production orders database, through an MCP server. Which guardrail design most directly preserves safety on data-modifying operations?",
+      "options": [
+        {
+          "text": "A full-privilege credential, with a CLAUDE.md instruction never to modify production data.",
+          "why": "Faux. Une consigne n'est pas une frontière d'autorisation : le credential permet toujours d'écrire."
+        },
+        {
+          "text": "A full-privilege credential, with audit logging reviewed by the team at the end of each week.",
+          "why": "Faux. L'audit constate après coup ; il n'empêche pas une modification."
+        },
+        {
+          "text": "A read-write credential limited to office hours, when engineers are present to notice any errors.",
+          "why": "Faux. Les horaires ne limitent pas ce que le credential peut faire."
+        },
+        {
+          "text": "A read-only credential by default, a read-only tool list, and human confirmation for any write.",
+          "why": "Juste. Trois contrôles complémentaires : autorisation hors du modèle, outils restreints, confirmation humaine."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "Défense en profondeur : un credential en lecture seule est une frontière d'autorisation extérieure au modèle, une liste d'outils en lecture seule réduit l'exposition, et une confirmation humaine encadre toute écriture exceptionnelle. La journalisation reste active pour l'audit.",
+      "tip": "Base de production : read-only par défaut + outils restreints + confirmation humaine pour écrire.",
+      "source": {
+        "title": "Configure permissions",
+        "url": "https://code.claude.com/docs/en/permissions"
+      }
+    },
+    {
+      "id": "L09-Q14",
+      "domain": "D7",
+      "type": "single",
+      "stem": "Leadership wants to roll out Claude Skills to 400 developers in 20 teams. The Skills will encode coding standards, review checklists and release procedures. They must stay trustworthy without creating a bottleneck. Which governance model should you recommend?",
+      "options": [
+        {
+          "text": "A single platform team writes and maintains every Skill for all 20 teams.",
+          "why": "Faux. Centralisation complète : goulot d'étranglement, loin du savoir des équipes."
+        },
+        {
+          "text": "Each team writes and publishes its Skills directly, with no review step.",
+          "why": "Faux. Sans revue : Skills incohérents, voire dangereux."
+        },
+        {
+          "text": "Each team writes its Skills, and a central gate reviews them before publication.",
+          "why": "Juste. Modèle fédéré : le savoir reste dans les équipes, la confiance vient de la revue centrale."
+        },
+        {
+          "text": "Each developer keeps personal Skills, with no coordination at team level.",
+          "why": "Faux. Aucune cohérence ni contrôle à l'échelle de 400 développeurs."
+        }
+      ],
+      "answer": [
+        2
+      ],
+      "explanation": "Un modèle fédéré laisse la rédaction aux équipes qui détiennent le savoir, et garde une porte centrale de revue et de publication (sécurité, permissions d'outils, doublons, versions). Tout centraliser bloque ; ne rien revoir détruit la confiance.",
+      "tip": "« Trustworthy without bottleneck » : rédaction fédérée + revue centrale.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L09-Q15",
+      "domain": "D7",
+      "type": "multi",
+      "stem": "An MCP-backed command in Claude Code fails intermittently for one team, and nobody has collected any evidence yet. Which TWO diagnostic actions belong at the start of the investigation? (Select TWO.)",
+      "options": [
+        {
+          "text": "Open a vendor support ticket before attempting any local reproduction of the failure.",
+          "why": "Faux. On inverse l'ordre : les preuves d'abord, le ticket ensuite."
+        },
+        {
+          "text": "Reproduce the failure with a minimal case that changes one variable at a time.",
+          "why": "Juste. Une reproduction minimale donne une preuve directe et interprétable."
+        },
+        {
+          "text": "Roll back Claude Code to the previous version on every workstation.",
+          "why": "Faux. On modifie l'environnement avant d'avoir un état de référence."
+        },
+        {
+          "text": "Raise the sampling temperature so that the failure appears more often.",
+          "why": "Faux. On réduit la reproductibilité au lieu de l'améliorer."
+        },
+        {
+          "text": "List the configured MCP servers and inspect their connection status.",
+          "why": "Juste. L'état des serveurs MCP révèle les échecs de connexion."
+        }
+      ],
+      "answer": [
+        1,
+        4
+      ],
+      "explanation": "Les bonnes actions de diagnostic produisent des preuves directes : une reproduction minimale, une variable à la fois, et l'inspection de l'état des serveurs MCP (`claude mcp list`, `/mcp`). Ticket, rollback et température changent l'ordre, l'environnement ou la répétabilité.",
+      "tip": "Diagnostic : reproduire a minima et inspecter l'état, avant ticket ou rollback.",
+      "source": {
+        "title": "Connect Claude Code to tools via MCP",
+        "url": "https://code.claude.com/docs/en/mcp"
       }
     }
   ]

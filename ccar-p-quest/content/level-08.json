@@ -46,6 +46,22 @@
       "fr": "Les workspaces séparent projets, équipes ou environnements (développement, recette, production) dans une même organisation, avec leurs membres, leurs clés API, leurs limites et leur suivi de coûts, tout en gardant une facturation centralisée. Une clé peut être limitée à un seul workspace.",
       "trap": "Faire tourner pilote et production avec la même clé, sans limites séparées ni suivi de coût par environnement.",
       "source": { "title": "Workspaces", "url": "https://platform.claude.com/docs/en/manage-claude/workspaces" }
+    },
+    {
+      "term": "Business value pillars",
+      "fr": "Quatre piliers servent à classer un retour de terrain. Efficiency : le même travail, plus vite ou en plus grand volume, dans le processus existant. Transformation : le processus ou les rôles sont repensés (un rôle disparaît, les personnes passent à un travail de plus forte valeur). Solution Cost : la dépense de la solution face au budget. Performance SLA : un engagement mesuré de latence ou de disponibilité. Un SLA non tenu élimine une option avant toute comparaison de coût.",
+      "trap": "Classer un rôle supprimé en Efficiency, ou un dépassement de budget en Performance SLA.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "term": "Decision communication: ADR and audiences",
+      "fr": "Un ADR (architecture decision record) garde le contexte, les alternatives étudiées avec leurs critères, les compromis acceptés, un propriétaire et une cadence de revue. Devant un public mixte : la décision, les résultats visés et les compromis d'abord ; la justification technique et les implications ensuite. Chaque public a son dossier : modèle de menaces et registre des risques pour la sécurité, capacités et dépendances de feuille de route pour le product manager, diagrammes, contrats et runbooks pour les ingénieurs, synthèse résultats-coût-risques pour le sponsor.",
+      "trap": "Omettre les alternatives rejetées « pour faire court » : on retire la preuve du raisonnement.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
     }
   ],
   "warmup": [
@@ -73,6 +89,21 @@
       "statement": "Workspaces can separate development, staging and production usage with their own API keys and limits within one organization.",
       "answer": true,
       "fr": "Vrai. La séparation des environnements est un cas d'usage cité par la doc des workspaces."
+    },
+    {
+      "statement": "Removing a role and redeploying its staff to higher-value work is an example of the Transformation value pillar rather than Efficiency.",
+      "answer": true,
+      "fr": "Vrai. Efficiency garde le processus et accélère ; Transformation change la structure du travail."
+    },
+    {
+      "statement": "Stakeholders give better feedback when the artifacts are handed out at the start of the session rather than shared in advance.",
+      "answer": false,
+      "fr": "Faux. Un retour utile suppose une lecture préparée : documents envoyés avant, ordre du jour ciblé, décisions et responsables notés."
+    },
+    {
+      "statement": "An ADR that states the decision and its technical detail is complete even without the alternatives considered.",
+      "answer": false,
+      "fr": "Faux. Sans alternatives ni compromis, personne ne pourra juger plus tard si la décision tient encore."
     }
   ],
   "questions": [
@@ -237,6 +268,176 @@
       "explanation": "Le choix d'un modèle équilibre capacités, vitesse et coût. La doc recommande souvent de partir d'un modèle rapide et économique, de tester, et de ne monter en gamme que pour combler un écart mesuré. Face à une partie prenante, l'architecte présente les compromis chiffrés sur les critères convenus et propose une architecture qui traite ses inquiétudes.",
       "tip": "Désaccord avec une partie prenante : reviens aux critères de succès partagés et aux mesures, puis propose un compromis d'architecture.",
       "source": { "title": "Choosing the right model", "url": "https://platform.claude.com/docs/en/about-claude/models/choosing-a-model" }
+    },
+    {
+      "id": "L08-Q11",
+      "domain": "D6",
+      "type": "single",
+      "stem": "A solutions architect reviews stakeholder feedback six months into a Claude-powered claims-intake deployment: (1) ‘Each adjuster now closes twice as many files per day.’ (2) ‘We retired the manual triage desk and moved those staff into fraud investigation.’ (3) ‘Monthly API spend is 30% above the budgeted cost per claim.’ (4) ‘At month-end peaks, answers take 9 seconds against a committed 4 seconds.’ Which mapping to business value pillars is correct?",
+      "options": [
+        {
+          "text": "1: Transformation; 2: Efficiency; 3: Solution Cost; 4: Performance SLA",
+          "why": "Faux. 1 et 2 sont inversés : doubler le débit dans le même processus est de l'Efficiency."
+        },
+        {
+          "text": "1: Efficiency; 2: Transformation; 3: Performance SLA; 4: Solution Cost",
+          "why": "Faux. 3 et 4 sont inversés : le budget dépassé est un coût, les 9 secondes un SLA."
+        },
+        {
+          "text": "1: Efficiency; 2: Transformation; 3: Solution Cost; 4: Performance SLA",
+          "why": "Juste. Débit doublé, rôle repensé, budget dépassé, engagement de latence non tenu."
+        },
+        {
+          "text": "1: Performance SLA; 2: Solution Cost; 3: Efficiency; 4: Transformation",
+          "why": "Faux. Aucune des quatre affectations ne correspond."
+        }
+      ],
+      "answer": [
+        2
+      ],
+      "explanation": "(1) Même travail, deux fois plus de débit dans le processus existant : Efficiency. (2) Un poste disparaît et les personnes passent à un travail de plus forte valeur : Transformation. (3) Dépense au-dessus du budget par dossier : Solution Cost. (4) Engagement de latence non tenu : Performance SLA.",
+      "tip": "Processus inchangé = Efficiency. Rôles repensés = Transformation. Budget = Solution Cost. Engagement mesuré = Performance SLA.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L08-Q12",
+      "domain": "D6",
+      "type": "single",
+      "stem": "You must present the decision to adopt retrieval with citations to a steering committee that includes the CFO and the two lead engineers who will build it. Which presentation structure best serves both audiences?",
+      "options": [
+        {
+          "text": "Open with the retrieval design in detail, and leave the outcomes for a later written summary.",
+          "why": "Faux. Le sponsor n'obtient ni la direction ni les compromis dont il a besoin."
+        },
+        {
+          "text": "Announce the decision only, and send the rationale to whoever asks for it afterwards.",
+          "why": "Faux. Sans justification, personne ne peut valider ni mettre en œuvre la décision."
+        },
+        {
+          "text": "Give business and technical points equal depth in every section, for the whole audience.",
+          "why": "Faux. Un récit indifférencié sert mal les deux publics."
+        },
+        {
+          "text": "Lead with the decision, outcomes and trade-offs, then give the technical rationale and alternatives.",
+          "why": "Juste. Divulgation progressive : une décision, une justification, plusieurs niveaux de détail."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "Devant un public mixte, on ouvre par la décision, les résultats métier et les compromis acceptés (pour le sponsor), puis on donne la justification technique, les alternatives et les implications de mise en œuvre (pour les ingénieurs).",
+      "tip": "Public mixte : décision, résultats et compromis d'abord, technique ensuite.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L08-Q13",
+      "domain": "D6",
+      "type": "multi",
+      "stem": "An architect prepares two communication packages for the same decision. Package 1 holds a cost model, the expected business outcomes and the main risks on one page. Package 2 holds component diagrams, interface contracts and runbooks. Which TWO audience matches are correct? (Select TWO.)",
+      "options": [
+        {
+          "text": "Package 1 → on-call operations engineer",
+          "why": "Faux. L'astreinte a besoin de runbooks, pas d'un modèle de coût."
+        },
+        {
+          "text": "Package 1 → executive sponsor",
+          "why": "Juste. Résultats, coût et risques en synthèse : c'est le dossier du sponsor."
+        },
+        {
+          "text": "Package 2 → executive sponsor",
+          "why": "Faux. Diagrammes et contrats d'interface sont trop détaillés pour un sponsor."
+        },
+        {
+          "text": "Package 2 → engineering implementation team",
+          "why": "Juste. Diagrammes, contrats et runbooks servent ceux qui construisent et exploitent."
+        },
+        {
+          "text": "Package 2 → procurement and legal review team",
+          "why": "Faux. Ce public attend des termes contractuels, pas des contrats d'interface techniques."
+        }
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "explanation": "Chaque public reçoit ce qui sert sa décision : le sponsor, une synthèse résultats-coût-risques ; les ingénieurs, les diagrammes, contrats et runbooks. Un relecteur sécurité attendrait un modèle de menaces et un registre des risques ; un product manager, les capacités livrées et les dépendances.",
+      "tip": "Associe le contenu du dossier à la décision que le public doit prendre.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L08-Q14",
+      "domain": "D6",
+      "type": "single",
+      "stem": "Three weeks before the launch of an invoice assistant, the finance director asks you to add automatic handling of credit notes, which was never in scope. Which response best aligns expectations while respecting the underlying need?",
+      "options": [
+        {
+          "text": "Accept the addition quietly and let the team absorb it within the current plan.",
+          "why": "Faux. Dérive de périmètre silencieuse : elle ressortira en retard."
+        },
+        {
+          "text": "Decline the request, since the scope was signed off and cannot be reopened now.",
+          "why": "Faux. Refus sec qui ignore un besoin réel et n'offre aucune alternative."
+        },
+        {
+          "text": "Explain the impact and offer options: defer it, drop something else, or move the date.",
+          "why": "Juste. Transparence sur l'impact et choix laissé à la partie prenante."
+        },
+        {
+          "text": "Agree in the meeting, then leave it out of the release and explain after launch.",
+          "why": "Faux. On cache la décision réelle : la confiance en sort abîmée."
+        }
+      ],
+      "answer": [
+        2
+      ],
+      "explanation": "Une demande d'ajout se transforme en décision gouvernée : on reconnaît le besoin, on expose l'impact sur le périmètre et le calendrier, et on propose de reporter, d'échanger contre autre chose ou d'allonger le délai. La partie prenante choisit en connaissance de cause.",
+      "tip": "Ajout de périmètre : reconnaître, chiffrer l'impact, proposer reporter / échanger / allonger.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L08-Q15",
+      "domain": "D6",
+      "type": "multi",
+      "stem": "You are reviewing an architecture decision record for the choice of a workflow over an autonomous agent. Which TWO elements must it contain to remain useful when the decision is revisited next year? (Select TWO.)",
+      "options": [
+        {
+          "text": "The alternatives considered and the criteria used to evaluate each one.",
+          "why": "Juste. C'est la preuve du raisonnement : elle permet de juger si la décision tient encore."
+        },
+        {
+          "text": "A consistent visual template that is shared by every team in the organization.",
+          "why": "Faux. Un gabarit visuel ne dit rien de la qualité de la décision."
+        },
+        {
+          "text": "A record of attendance at the forum where the decision was presented.",
+          "why": "Faux. Un mécanisme de réunion, pas un contenu de décision."
+        },
+        {
+          "text": "A short body that omits rejected options to keep the document concise.",
+          "why": "Faux. Retirer les options rejetées supprime la preuve du raisonnement."
+        },
+        {
+          "text": "An owner and a review cadence for revisiting it when assumptions change.",
+          "why": "Juste. La décision reste gouvernée : quelqu'un la relit quand le contexte change."
+        }
+      ],
+      "answer": [
+        0,
+        4
+      ],
+      "explanation": "Une bonne communication de décision explique comment on y est arrivé (alternatives et critères) et comment elle reste gouvernée (propriétaire et cadence de revue). Gabarit, liste de présence ou concision forcée ne servent pas la décision.",
+      "tip": "ADR : alternatives + critères, et propriétaire + cadence de revue.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
     }
   ]
 }

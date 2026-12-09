@@ -12,7 +12,7 @@ const Arena = (() => {
     const level = practice ? null : byId(opts.n);
     const B = practice ? BOSSES.dummy : BOSSES[opts.n];
     if (!B || (!practice && !level)) return false;
-    const questions = practice ? opts.queue.map((id) => QINDEX[id].q) : shuffle(level.questions);
+    const questions = practice ? opts.queue.map((id) => QINDEX[id].q) : pickFightQuestions(level);
     F = {
       mode: opts.mode, n: practice ? (opts.n || 0) : opts.n, level, B, opts, practiceKind: opts.practiceKind || null,
       questions, i: 0, hearts: HEARTS, prevHearts: HEARTS, hp: MAX_HP, score: 0, scoreShown: 0, combo: 0, bestCombo: 0, crits: 0, results: [], t0: 0,
@@ -40,7 +40,7 @@ const Arena = (() => {
     if (ro) ro.observe(els["stage-wrap"]); else window.addEventListener("resize", resize);
     resize();
     els["boss-name"].textContent = practice ? (opts.title || "Entraînement") : level.boss.name;
-    if (!practice) els["attack-exam"].style.left = clamp(EXAM_S / F.barMax, 0, 1) * 100 + "%";
+    if (!practice) { const ex = clamp(EXAM_S / F.barMax, 0, 1); els["attack-exam"].style.left = ex * 100 + "%"; els["attack-exam"].classList.toggle("at-end", ex > 0.9); }
     els["sound-btn"].setAttribute("aria-pressed", String(Sound.on));
     F.perm = F.questions[0].options.map((_, i) => i);
     renderQuestion(); renderHUD(true);
@@ -571,7 +571,7 @@ const Arena = (() => {
     const fb = F.els.feedback;
     fb.className = "feedback " + cls;
     fb.innerHTML = "<h3>" + title + "</h3><p>" + fmt(q.explanation) + '</p><div class="tip"><b>Réflexe examen</b><span>' + fmt(q.tip) + "</span></div>" + notes +
-      (q.source && q.source.url ? '<p class="src">Doc officielle : <a href="' + esc(q.source.url) + '" target="_blank" rel="noopener">' + esc(q.source.title || q.source.url) + " ↗</a></p>" : "") +
+      (q.source && q.source.url ? '<p class="src">Doc officielle : <a href="' + esc(q.source.url) + '" target="_blank" rel="noopener">' + esc(q.source.title || q.source.url) + " ↗</a></p>" : q.source && q.source.title ? '<p class="src">' + esc(q.source.title) + "</p>" : "") +
       '<div class="btn-row"><button class="btn btn-primary" type="button" id="next-btn">' + label + " → <kbd>Entrée</kbd></button></div>";
     fb.hidden = false;
     $("next-btn").addEventListener("click", next);

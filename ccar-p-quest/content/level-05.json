@@ -46,6 +46,24 @@
       "fr": "Pour réduire et détecter les hallucinations : autoriser Claude à dire qu'il ne sait pas, lui faire extraire des citations exactes avant de répondre sur un long document, exiger une source pour chaque affirmation et retirer celles qui n'en ont pas, comparer plusieurs réponses au même prompt (best-of-N). Pour la cohérence : format de sortie imposé, exemples, ancrage sur une base de connaissances fixe via la récupération.",
       "trap": "Un score ROUGE élevé mesure le recouvrement avec une référence, pas le fait que chaque affirmation est soutenue par la source. Ce n'est pas une métrique d'hallucination.",
       "source": { "title": "Reduce hallucinations", "url": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations" }
+    },
+    {
+      "term": "Evaluation pipeline: before and after the run",
+      "fr": "Avant de lancer le système sur le jeu d'évaluation : définir les métriques et les tranches (cas représentatifs, cas limites, cas adverses), puis constituer et étiqueter le jeu de données selon ces tranches. Après : noter les sorties, agréger, publier, fixer des seuils de mise en production, revoir les échecs avec les experts pour affiner la grille. Fixer les critères avant évite de les ajuster après avoir vu les résultats.",
+      "trap": "Choisir une étape correcte mais qui a besoin des sorties (noter, tableau de bord, revue des échecs) pour une question « BEFORE ».",
+      "source": {
+        "title": "Define success and build evaluations",
+        "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+      }
+    },
+    {
+      "term": "Metrics mapped to requirements",
+      "fr": "Chaque exigence énoncée appelle la métrique qui la mesure directement. « Ne jamais exposer de données à un rôle non autorisé » : taux d'application du contrôle d'accès sur un jeu red-team. « Rester sous un plafond de coût » : coût en tokens par requête face au plafond. « Répondre en 3 secondes » : latence au 95e centile face à la cible.",
+      "trap": "Choisir une métrique utile en général (BLEU, ROUGE, débit) qui ne répond à aucune exigence de l'énoncé.",
+      "source": {
+        "title": "Define success and build evaluations",
+        "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+      }
     }
   ],
   "warmup": [
@@ -73,6 +91,21 @@
       "statement": "An eval set made only of clean, typical inputs is sufficient as long as it contains thousands of cases.",
       "answer": false,
       "fr": "Faux. La taille ne compense pas un biais de distribution. L'eval set doit refléter le trafic réel et inclure les cas limites : entrées vides, trop longues, hors sujet, ambiguës ou malveillantes."
+    },
+    {
+      "statement": "Scoring outputs against reference labels is a step that must be completed before running the system against the evaluation dataset.",
+      "answer": false,
+      "fr": "Faux. Noter suppose d'avoir des sorties : c'est une étape d'après l'exécution."
+    },
+    {
+      "statement": "A high score on an evaluation set drawn from a single region is not evidence that the system generalizes to the other regions it will serve.",
+      "answer": true,
+      "fr": "Vrai. Le jeu d'évaluation doit représenter les populations servies, avec des résultats lus par tranche."
+    },
+    {
+      "statement": "Regression tests against a stable reference set are the test type that demonstrates safety under prompt-injection attack.",
+      "answer": false,
+      "fr": "Faux. La sécurité sous attaque se démontre par des tests adverses ; la régression vérifie qu'on n'a rien cassé."
     }
   ],
   "questions": [
@@ -237,6 +270,185 @@
       "explanation": "Les evals hors ligne disent si une sortie respecte les critères. Un A/B test en ligne dit laquelle produit le meilleur résultat métier. Il faut une assignation aléatoire, une métrique décidée avant l'expérience, des garde-fous et un échantillon suffisant.",
       "tip": "A/B test fiable : aléatoire, simultané, métrique principale fixée d'avance, garde-fous, taille d'échantillon suffisante.",
       "source": { "title": "Define success criteria and build evaluations", "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests" }
+    },
+    {
+      "id": "L05-Q11",
+      "domain": "D4",
+      "type": "multi",
+      "stem": "You are building an evaluation pipeline for a contract-clause classifier and must finish the specification work first. Which TWO steps must be completed BEFORE running the system against the evaluation dataset? (Select TWO.)",
+      "options": [
+        {
+          "text": "Score the outputs against the reference labels and aggregate the results.",
+          "why": "Faux. Noter suppose des sorties : c'est après l'exécution."
+        },
+        {
+          "text": "Define the metrics and the slices to report: typical, edge and adversarial.",
+          "why": "Juste. La spécification existe avant l'inférence : métriques et tranches d'abord."
+        },
+        {
+          "text": "Review the failure cases with legal experts in order to refine the rubric.",
+          "why": "Faux. Il faut des échecs observés, donc une exécution, pour les revoir."
+        },
+        {
+          "text": "Curate and label the evaluation dataset so that it matches those slices.",
+          "why": "Juste. Le jeu de données est constitué et étiqueté selon les tranches définies."
+        },
+        {
+          "text": "Publish the metrics to a dashboard and gate releases on the thresholds.",
+          "why": "Faux. Publication et seuils viennent après la notation."
+        }
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "explanation": "La spécification précède l'inférence : on définit métriques et tranches, puis on constitue et on étiquette le jeu de données. La notation, les tableaux de bord, les seuils et la revue des échecs ont besoin des sorties : ils viennent après.",
+      "tip": "Question « BEFORE » : élimine tout ce qui a besoin des sorties du système.",
+      "source": {
+        "title": "Define success and build evaluations",
+        "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+      }
+    },
+    {
+      "id": "L05-Q12",
+      "domain": "D4",
+      "type": "multi",
+      "stem": "A payments company is defining evaluation metrics for a dispute-summary pipeline. Two requirements are fixed: summaries must be returned within 3 seconds for 95% of requests, and card numbers must never appear in a summary. Which TWO metrics directly address these requirements? (Select TWO.)",
+      "options": [
+        {
+          "text": "ROUGE score computed against human-written reference summaries.",
+          "why": "Faux. Mesure de ressemblance textuelle, sans lien avec les deux exigences."
+        },
+        {
+          "text": "95th-percentile response latency measured against the 3-second target.",
+          "why": "Juste. C'est la mesure directe de l'exigence de délai."
+        },
+        {
+          "text": "Average number of tokens generated per summary over a one-week window.",
+          "why": "Faux. Indicateur de volume ; il ne dit ni le délai ni la fuite."
+        },
+        {
+          "text": "Throughput in successfully processed disputes per minute at peak.",
+          "why": "Faux. Le débit n'est pas la latence par requête."
+        },
+        {
+          "text": "Card-number leak rate measured on a red-team set of disputes.",
+          "why": "Juste. C'est la mesure directe du « never appear », avec une cible de zéro."
+        }
+      ],
+      "answer": [
+        1,
+        4
+      ],
+      "explanation": "Les métriques se déduisent des exigences. Délai pour 95 % des requêtes : latence au 95e centile. Aucune fuite de numéro de carte : taux de fuite sur un jeu red-team. ROUGE, volume de tokens et débit sont utiles ailleurs, mais ne répondent à aucune des deux.",
+      "tip": "Relis les exigences de l'énoncé et prends la métrique qui mesure chacune, rien d'autre.",
+      "source": {
+        "title": "Define success and build evaluations",
+        "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+      }
+    },
+    {
+      "id": "L05-Q13",
+      "domain": "D4",
+      "type": "single",
+      "stem": "An evaluation of a loan-document assistant reports a single aggregate accuracy of 94%. The tool will serve four regions with different document formats, but 90% of the evaluation cases come from one region. Which response is most appropriate?",
+      "options": [
+        {
+          "text": "Accept the result, because 94% on the aggregate is above the agreed release threshold.",
+          "why": "Faux. Un bon score sur un sous-ensemble étroit ne prouve pas la généralisation."
+        },
+        {
+          "text": "Remove the minority-region cases so that the score reflects one consistent format.",
+          "why": "Faux. On réduit encore la couverture au lieu de l'élargir."
+        },
+        {
+          "text": "Expand the set to cover all four regions and report the score for each region separately.",
+          "why": "Juste. On corrige la couverture, on renote et on lit les résultats par tranche."
+        },
+        {
+          "text": "Replace the score with reviewer impressions gathered from a small pilot in the largest region.",
+          "why": "Faux. Des impressions complètent une mesure, elles ne remplacent pas une évaluation reproductible."
+        }
+      ],
+      "answer": [
+        2
+      ],
+      "explanation": "Un jeu d'évaluation doit représenter les populations et les conditions que le système rencontrera. On élargit la couverture, on renote avant d'étendre le déploiement et on publie les résultats par tranche plutôt qu'un seul agrégat.",
+      "tip": "Jeu d'évaluation étroit : élargir, renoter, lire par tranche.",
+      "source": {
+        "title": "Define success and build evaluations",
+        "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+      }
+    },
+    {
+      "id": "L05-Q14",
+      "domain": "D4",
+      "type": "single",
+      "stem": "You are prioritizing test types for a Claude-based claims pipeline. Two goals are set: prove that the pipeline resists manipulation attempts, and prove that its components work correctly together. Which pair of test types should be prioritized?",
+      "options": [
+        {
+          "text": "Smoke tests and unit tests on prompt templates.",
+          "why": "Faux. Vérifications de base et de gabarits : ni attaque, ni chaîne complète."
+        },
+        {
+          "text": "Regression tests and smoke tests after each release.",
+          "why": "Faux. Utiles, mais elles ne couvrent pas la résistance aux attaques."
+        },
+        {
+          "text": "Unit tests and regression tests on a reference set.",
+          "why": "Faux. Aucun des deux ne vérifie le comportement de bout en bout entre composants."
+        },
+        {
+          "text": "Adversarial tests and end-to-end integration tests.",
+          "why": "Juste. Tests adverses pour la sécurité sous attaque, tests d'intégration pour la justesse entre composants."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "Deux objectifs, deux types de tests : les tests adverses (injection de prompt, entrées malformées) couvrent la sécurité sous attaque ; les tests d'intégration couvrent le comportement de bout en bout entre composants. Régression, smoke et unitaires restent utiles mais ne répondent pas à ces deux objectifs.",
+      "tip": "Associe chaque objectif à un type de test : attaque = adversarial, composants ensemble = integration.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L05-Q15",
+      "domain": "D4",
+      "type": "multi",
+      "stem": "A policy assistant starts giving answers that confidently contradict its retrieved passages. The retrieval pipeline has not changed, but a model upgrade and a prompt cleanup both shipped last week. Which TWO diagnostic actions most directly identify the root cause? (Select TWO.)",
+      "options": [
+        {
+          "text": "Switch the retrieval index to a denser embedding model.",
+          "why": "Faux. On modifie un composant qu'aucune preuve ne met en cause."
+        },
+        {
+          "text": "Replay the failing cases on the previous model version.",
+          "why": "Juste. On teste l'hypothèse du changement de modèle sur les cas en échec."
+        },
+        {
+          "text": "Increase the number of passages retrieved for each question.",
+          "why": "Faux. La récupération est inchangée ; plus de passages ne dit rien de la cause."
+        },
+        {
+          "text": "Lower the temperature setting for every type of question.",
+          "why": "Faux. Moins de variance n'explique pas une contradiction systématique."
+        },
+        {
+          "text": "Check whether the grounding instructions are still in the prompt.",
+          "why": "Juste. On vérifie si le nettoyage a retiré ou affaibli les consignes d'ancrage."
+        }
+      ],
+      "answer": [
+        1,
+        4
+      ],
+      "explanation": "La récupération n'a pas bougé : on isole la génération. Rejouer les cas en échec sur l'ancienne version teste l'hypothèse du modèle ; relire les consignes d'ancrage teste l'hypothèse du prompt. Les autres options changent un composant sans preuve.",
+      "tip": "Diagnostic : teste ce qui a changé, pas ce qui est resté identique.",
+      "source": {
+        "title": "Reduce hallucinations",
+        "url": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations"
+      }
     }
   ]
 }

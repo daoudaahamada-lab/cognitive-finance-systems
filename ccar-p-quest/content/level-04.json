@@ -64,6 +64,24 @@
         "title": "Data residency",
         "url": "https://platform.claude.com/docs/en/manage-claude/data-residency"
       }
+    },
+    {
+      "term": "Dense, sparse, hybrid and structured retrieval",
+      "fr": "Dense (vecteurs) retrouve le sens et les reformulations dans du texte libre. Sparse (correspondance de termes, type BM25) retrouve les termes exacts : identifiants, codes, mots rares. Hybrid combine les deux listes de candidats, puis fusionne ou reclasse. Structured query sert aux questions de filtre et d'agrégation sur une base relationnelle. On compare les stratégies avec une mesure, par exemple le rappel sur un jeu de requêtes étiquetées.",
+      "trap": "Dire que l'hybride équivaut au dense seul, ou chercher un total par région avec de la similarité de vecteurs.",
+      "source": {
+        "title": "Contextual Retrieval",
+        "url": "https://www.anthropic.com/engineering/contextual-retrieval"
+      }
+    },
+    {
+      "term": "Chunking by corpus type",
+      "fr": "Le découpage doit préserver l'unité qui porte le sens. Longs documents structurés : découpage sémantique aux frontières de clause ou de paragraphe, ou hiérarchique en suivant les sections. Enregistrements courts et variés : un enregistrement par chunk, ou taille fixe avec recouvrement s'ils sont de longueur proche. Code et spécifications hiérarchiques : par fonction ou section, en suivant l'arbre.",
+      "trap": "Appliquer la même taille fixe à tous les corpus, ou couper le code au milieu d'une fonction.",
+      "source": {
+        "title": "Contextual Retrieval",
+        "url": "https://www.anthropic.com/engineering/contextual-retrieval"
+      }
     }
   ],
   "warmup": [
@@ -91,6 +109,21 @@
       "statement": "Every feature available on the Claude API is guaranteed to be available on every cloud platform at the same time.",
       "answer": false,
       "fr": "Faux. La disponibilité varie selon la plateforme (certaines fonctionnalités arrivent plus tard ou pas du tout). Il faut vérifier le Features overview avant de concevoir."
+    },
+    {
+      "statement": "Sparse term-matching retrieval recovers exact identifiers and rare tokens more reliably than dense retrieval alone.",
+      "answer": true,
+      "fr": "Vrai. Les termes exacts (références, codes) sont le point fort de la correspondance de termes."
+    },
+    {
+      "statement": "Hybrid retrieval is identical to dense-only retrieval and shares the same recall characteristics.",
+      "answer": false,
+      "fr": "Faux. L'hybride combine candidats denses et sparses : son rappel diffère de celui du dense seul."
+    },
+    {
+      "statement": "Access control on restricted documents should be enforced at the retrieval layer, before the content enters the model context.",
+      "answer": true,
+      "fr": "Vrai. Ce qui n'entre pas dans le contexte ne peut pas fuiter ; une consigne dans le prompt n'est pas un contrôle d'accès."
     }
   ],
   "questions": [
@@ -432,6 +465,180 @@
       "source": {
         "title": "Contextual Retrieval",
         "url": "https://www.anthropic.com/engineering/contextual-retrieval"
+      }
+    },
+    {
+      "id": "L04-Q11",
+      "domain": "D3",
+      "type": "single",
+      "stem": "A parts-catalog assistant answers questions such as ‘What is the torque specification for relay RT-2290-C?’. Its dense vector retrieval often returns passages about similar relays instead of the exact one. Which change most directly addresses this failure?",
+      "options": [
+        {
+          "text": "Replace the embedding model with a larger one that has more vector dimensions.",
+          "why": "Faux. Un modèle d'embedding plus gros reste une recherche par le sens, peu fiable sur une référence exacte."
+        },
+        {
+          "text": "Increase the chunk size so that each passage covers several neighbouring relays.",
+          "why": "Faux. Des chunks plus gros mélangent davantage de pièces voisines."
+        },
+        {
+          "text": "Add sparse term matching and combine it with dense retrieval in a hybrid search.",
+          "why": "Juste. La correspondance de termes retrouve l'identifiant exact ; l'hybride garde aussi les questions reformulées."
+        },
+        {
+          "text": "Raise the number of retrieved passages from 10 to 50 for every catalog question.",
+          "why": "Faux. Plus de passages, c'est plus de bruit et de coût, sans garantie de remonter la bonne référence."
+        }
+      ],
+      "answer": [
+        2
+      ],
+      "explanation": "Le dense capte le sens et les reformulations ; le sparse capte les termes exacts comme les identifiants et les codes. Pour une référence précise, on ajoute la correspondance de termes et on combine les deux en recherche hybride.",
+      "tip": "Identifiant exact mal retrouvé : ajouter du sparse, passer en hybride.",
+      "source": {
+        "title": "Contextual Retrieval",
+        "url": "https://www.anthropic.com/engineering/contextual-retrieval"
+      }
+    },
+    {
+      "id": "L04-Q12",
+      "domain": "D3",
+      "type": "multi",
+      "stem": "A peer team has listed the claims about retrieval strategies that it used to justify the design of a new knowledge assistant. You are asked to check them. Which TWO claims are generally accurate? (Select TWO.)",
+      "options": [
+        {
+          "text": "Dense vector retrieval suits paraphrased questions over unstructured text.",
+          "why": "Juste. Le dense retrouve l'intention même quand les mots diffèrent."
+        },
+        {
+          "text": "Hybrid retrieval has the same recall characteristics as dense-only retrieval.",
+          "why": "Faux. L'hybride ajoute les candidats sparses : son rappel n'est pas celui du dense seul."
+        },
+        {
+          "text": "Sparse term matching is weaker than dense retrieval at finding exact identifiers.",
+          "why": "Faux. C'est l'inverse : les termes exacts sont le point fort du sparse."
+        },
+        {
+          "text": "Structured queries fit filter-and-aggregate questions over a relational store.",
+          "why": "Juste. Filtres, jointures et agrégations relèvent d'une requête structurée sur schéma et index."
+        },
+        {
+          "text": "Dense retrieval is the right fit for totals and counts across database rows.",
+          "why": "Faux. Un total ou un comptage est une agrégation : c'est le rôle d'une requête structurée."
+        }
+      ],
+      "answer": [
+        0,
+        3
+      ],
+      "explanation": "Dense : sens et paraphrase. Sparse : termes exacts. Hybrid : combinaison des deux, donc différent du dense seul. Structured query : filtres et agrégations sur une base relationnelle.",
+      "tip": "Associe chaque stratégie à son terrain : sens, terme exact, mélange, agrégation.",
+      "source": {
+        "title": "Contextual Retrieval",
+        "url": "https://www.anthropic.com/engineering/contextual-retrieval"
+      }
+    },
+    {
+      "id": "L04-Q13",
+      "domain": "D3",
+      "type": "multi",
+      "stem": "You are matching chunking strategies to corpus types for a retrieval system that will index master agreements, support tickets, inventory rows and a code repository. Which TWO pairings are appropriate? (Select TWO.)",
+      "options": [
+        {
+          "text": "One chunk per whole document, for 200-page structured master agreements.",
+          "why": "Faux. Un contrat entier par chunk noie la clause recherchée ; on découpe par clause ou par section."
+        },
+        {
+          "text": "Tree-aware chunking that follows the hierarchy, for a code repository.",
+          "why": "Juste. Le code se découpe en suivant sa structure : fonctions, modules, arbre."
+        },
+        {
+          "text": "Fixed-size chunks that cut across functions, for source-code modules.",
+          "why": "Faux. Couper au milieu d'une fonction casse l'unité qui porte le sens."
+        },
+        {
+          "text": "One chunk per record, for a set of short heterogeneous support tickets.",
+          "why": "Juste. Pour des enregistrements courts et variés, l'enregistrement est l'unité naturelle."
+        },
+        {
+          "text": "Clause-level semantic chunks, for single-line product inventory rows.",
+          "why": "Faux. Une ligne d'inventaire n'a pas de clauses : c'est un enregistrement, pas un long document."
+        }
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "explanation": "Le découpage préserve l'unité de sens. Code et spécifications : par fonction ou en suivant l'arbre. Enregistrements courts : un par chunk. Longs documents structurés : frontières sémantiques (clauses, paragraphes) ou hiérarchie des sections.",
+      "tip": "Demande-toi quelle est l'unité de sens du corpus : la fonction, l'enregistrement ou la clause.",
+      "source": {
+        "title": "Contextual Retrieval",
+        "url": "https://www.anthropic.com/engineering/contextual-retrieval"
+      }
+    },
+    {
+      "id": "L04-Q14",
+      "domain": "D1",
+      "type": "single",
+      "stem": "You are selecting a pattern for a tax-policy assistant that must answer with citations to the firm's 40,000 authoritative internal rulings. Latency, cost and audit predictability are the priorities. Which pattern is the best fit?",
+      "options": [
+        {
+          "text": "A planner, a researcher and a writer agent orchestrated for every incoming question.",
+          "why": "Faux. Le multi-agent ajoute des appels, du coût et de la variance pour une simple consultation."
+        },
+        {
+          "text": "Retrieval-augmented generation over the indexed rulings, with citations on each answer.",
+          "why": "Juste. RAG contraint au corpus approuvé, avec citations : ancrage, latence, coût et audit sont tenus."
+        },
+        {
+          "text": "An agent loop with open web browsing to surface the most recent tax commentary.",
+          "why": "Faux. Le web ouvert sort du corpus faisant autorité, exigé par l'énoncé."
+        },
+        {
+          "text": "A static prompt with the entire rulings corpus concatenated into every request.",
+          "why": "Faux. 40 000 décisions ne tiennent pas dans un prompt ; ce serait coûteux et imprécis."
+        }
+      ],
+      "answer": [
+        1
+      ],
+      "explanation": "Pour des questions de politique avec citations sur un corpus interne faisant autorité, un LLM augmenté par récupération sur le corpus indexé suffit et reste prévisible. Le multi-agent est disproportionné, le web ouvert viole l'exigence de source, et un corpus de cette taille ne se met pas dans le prompt.",
+      "tip": "Q&A avec citations sur un grand corpus interne : RAG contraint, pas d'agents.",
+      "source": {
+        "title": "Citations",
+        "url": "https://platform.claude.com/docs/en/build-with-claude/citations"
+      }
+    },
+    {
+      "id": "L04-Q15",
+      "domain": "D5",
+      "type": "single",
+      "stem": "An HR assistant indexes general policies together with restricted salary-band documents. Employees must never see salary bands outside their own entitlement. Where should this control be enforced?",
+      "options": [
+        {
+          "text": "In the system prompt, by telling the model not to reveal restricted salary documents.",
+          "why": "Faux. Une consigne n'est pas un contrôle d'accès : le document est déjà dans le contexte."
+        },
+        {
+          "text": "In an output filter that scans each answer for salary figures before it is displayed.",
+          "why": "Faux. Filet de sécurité utile, mais trop tardif et contournable par une reformulation."
+        },
+        {
+          "text": "In the user interface, by hiding the salary category from the search suggestions.",
+          "why": "Faux. Masquer une catégorie à l'écran ne restreint pas ce que la récupération renvoie."
+        },
+        {
+          "text": "At the retrieval layer, by filtering on the user's role before content reaches the model.",
+          "why": "Juste. Le contrôle s'applique avant l'entrée dans le contexte : ce qui n'est pas récupéré ne peut pas fuiter."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "Le contrôle d'accès par rôle s'applique à la couche de récupération, avant que le contenu entre dans le contexte du modèle. Les consignes de prompt et les filtres de sortie sont des défenses complémentaires, pas la barrière principale.",
+      "tip": "RBAC : toujours à la récupération, avant le contexte du modèle.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
       }
     }
   ]

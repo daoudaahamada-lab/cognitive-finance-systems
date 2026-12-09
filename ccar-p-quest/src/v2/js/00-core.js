@@ -116,7 +116,7 @@ function angryEyes(c, x, y, w, h, color, squint, glow) {
 }
 
 /* ---------- Progression (navigateur + compte Claude) ---------- */
-function blankState() { return { v: 2, updatedAt: 0, levels: {}, domains: {}, review: {}, unlockAll: false, settings: { sound: true, music: true }, seenTutorial: false }; }
+function blankState() { return { v: 2, updatedAt: 0, levels: {}, domains: {}, review: {}, seen: {}, unlockAll: false, settings: { sound: true, music: true }, seenTutorial: false }; }
 function normalize(s) {
   const b = blankState();
   if (!s || typeof s !== "object") return b;
@@ -124,6 +124,7 @@ function normalize(s) {
   b.levels = s.levels && typeof s.levels === "object" ? s.levels : {};
   b.domains = s.domains && typeof s.domains === "object" ? s.domains : {};
   b.review = s.review && typeof s.review === "object" ? s.review : {};
+  b.seen = s.seen && typeof s.seen === "object" ? s.seen : {};
   b.unlockAll = !!s.unlockAll;
   b.settings = Object.assign({ sound: true, music: true }, s.settings || {});
   b.seenTutorial = !!s.seenTutorial;
@@ -180,9 +181,19 @@ const isUnlocked = (n) => state.unlockAll || n === 1 || !!L(n - 1).won;
 const bossReady = (n) => isUnlocked(n) && (state.unlockAll || !!L(n).warmupDone);
 const currentFloor = () => { for (const l of LEVELS) if (isUnlocked(l.id) && !L(l.id).won) return l.id; return null; };
 const reviewIds = () => Object.keys(state.review).filter((id) => QINDEX[id]);
+/** Questions d'un combat : 10 par étage, dont 4 parmi les ajouts (Q11+) quand il y en a,
+    en privilégiant celles que le joueur a le moins vues. */
+const FIGHT_QUESTIONS = 10, BASE_QUESTIONS = 10, FIGHT_NEW = 4;
+function pickFightQuestions(level) {
+  const least = (list, k) => shuffle(list).sort((a, b) => (state.seen[a.id] || 0) - (state.seen[b.id] || 0)).slice(0, k);
+  const base = level.questions.slice(0, BASE_QUESTIONS), extra = level.questions.slice(BASE_QUESTIONS);
+  const nNew = Math.min(FIGHT_NEW, extra.length);
+  return shuffle(least(extra, nNew).concat(least(base, FIGHT_QUESTIONS - nNew)));
+}
 function recordAnswer(q, ok, fromReview) {
   const d = state.domains[q.domain] || (state.domains[q.domain] = { seen: 0, ok: 0 });
   d.seen++; if (ok) d.ok++;
+  state.seen[q.id] = (state.seen[q.id] || 0) + 1;
   if (!ok) { const r = state.review[q.id] || (state.review[q.id] = { misses: 0 }); r.misses++; r.at = Date.now(); }
   else if (fromReview) delete state.review[q.id];
 }

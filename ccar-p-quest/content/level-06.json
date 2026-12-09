@@ -46,6 +46,22 @@
       "fr": "Les rate limits se mesurent en requêtes par minute (RPM), tokens d'entrée par minute (ITPM) et tokens de sortie par minute (OTPM), par classe de modèle et par organisation, selon un tier d'usage. L'algorithme est un token bucket : de courtes rafales peuvent dépasser la limite. En cas de dépassement, l'API renvoie une erreur 429, avec un en-tête retry-after à respecter quand il est présent. Les ITPM par défaut ne comptent que les tokens d'entrée non mis en cache.",
       "trap": "Multiplier les organisations ou les clés pour contourner les limites est un mauvais réflexe. On lisse les rafales, on respecte retry-after, on améliore le taux de cache et on demande un tier supérieur.",
       "source": { "title": "Rate limits", "url": "https://platform.claude.com/docs/en/api/rate-limits" }
+    },
+    {
+      "term": "Monitoring specification: metrics, slices, SLOs, error budgets",
+      "fr": "L'instrumentation suit une spécification de mesure. Avant d'instrumenter : définir les métriques et les tranches à surveiller (trafic normal et trafic adverse), puis les SLO (service-level objectives) et les error budgets, c'est-à-dire les fenêtres de mesure et le niveau d'échec acceptable. Après : construire les tableaux de bord, régler les seuils d'alerte sur les distributions observées, documenter alertes et runbooks pour l'astreinte.",
+      "trap": "Régler les seuils d'alerte avant d'avoir observé le comportement normal : il faut des données.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "term": "Observability gaps in multi-agent systems",
+      "fr": "Deux manques rendent un système multi-agents impossible à diagnostiquer. Sans l'identité et la version du modèle enregistrées à chaque tour, on ne peut pas relier un changement de comportement à une migration de modèle. Sans identifiant de corrélation propagé entre agents et appels d'outils, on ne peut pas reconstituer une transaction de bout en bout. Des spans exportés, la latence et les tokens par span, des charges utiles journalisées avec masquage : c'est une couverture saine.",
+      "trap": "Prendre une pratique saine (journaux avec masquage, spans exportés) pour un manque.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
     }
   ],
   "warmup": [
@@ -73,6 +89,21 @@
       "statement": "On Claude's default rate limits, input tokens read from the prompt cache do not count toward the input-tokens-per-minute limit.",
       "answer": true,
       "fr": "Vrai. Les ITPM par défaut ne comptent que les tokens d'entrée non mis en cache. Un bon taux de cache augmente donc le débit effectif en plus de réduire le coût."
+    },
+    {
+      "statement": "Alert thresholds should be tuned before the deployment is instrumented, since tuning does not depend on observed data.",
+      "answer": false,
+      "fr": "Faux. Les seuils se règlent sur les distributions observées en fonctionnement normal, donc après l'instrumentation."
+    },
+    {
+      "statement": "If the model identity and version are not recorded on each turn, a behavior change cannot be tied to a model migration.",
+      "answer": true,
+      "fr": "Vrai. C'est un manque d'observabilité classique, avec l'absence d'identifiant de corrélation."
+    },
+    {
+      "statement": "Reducing retrieval depth to the passages that usually contain the answer is a lever for per-turn latency.",
+      "answer": true,
+      "fr": "Vrai. Moins de contexte récupéré, c'est moins de tokens à traiter à chaque tour, si la qualité reste validée."
     }
   ],
   "questions": [
@@ -237,6 +268,177 @@
       "explanation": "Face à une demande de réduction de coût, l'architecte chiffre les options, commence par les leviers sans impact sur la qualité, expose l'effet sur les segments à risque (pas seulement la moyenne) et traduit les erreurs en impact métier. La décision sur le niveau de risque acceptable revient au responsable métier.",
       "tip": "Une moyenne flatteuse cache souvent une queue risquée. Présente les options chiffrées, segment difficile compris, et laisse le métier arbitrer.",
       "source": { "title": "Optimizing for cost and intelligence", "url": "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence" }
+    },
+    {
+      "id": "L06-Q11",
+      "domain": "D4",
+      "type": "single",
+      "stem": "An interactive order-status assistant keeps missing its per-turn latency objective. Quality on routine turns is already acceptable. Which adjustment most directly improves latency without disproportionately hurting quality?",
+      "options": [
+        {
+          "text": "Disable prompt caching so that every request is processed with completely fresh context.",
+          "why": "Faux. On retire une optimisation de latence."
+        },
+        {
+          "text": "Retrieve only the top-k passages that historically cover the answer, and cache the stable prompt.",
+          "why": "Juste. Deux leviers de latence : moins de contexte récupéré et un préfixe stable mis en cache."
+        },
+        {
+          "text": "Raise the retrieval depth to its maximum so that no relevant passage is ever missed.",
+          "why": "Faux. On maximise le contexte, donc le temps de traitement."
+        },
+        {
+          "text": "Move every turn to the most capable model so that fewer follow-up turns are needed.",
+          "why": "Faux. Le modèle le plus lourd est le plus lent, alors que la qualité est déjà suffisante."
+        }
+      ],
+      "answer": [
+        1
+      ],
+      "explanation": "La latence par tour dépend surtout de la taille du contexte et du traitement répété du prompt. Limiter la récupération au top-k validé par l'historique et mettre en cache le contenu stable agit sur les deux. Les autres options ajoutent du contexte, retirent le cache ou choisissent un modèle plus lent.",
+      "tip": "Latence avec qualité déjà correcte : réduire le contexte et mettre en cache, pas monter en gamme.",
+      "source": {
+        "title": "Reducing latency",
+        "url": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-latency"
+      }
+    },
+    {
+      "id": "L06-Q12",
+      "domain": "D4",
+      "type": "multi",
+      "stem": "You are rolling out monitoring for a fraud-triage assistant and must complete the specification first. Which TWO steps must be completed BEFORE instrumenting the deployment to emit metrics and traces? (Select TWO.)",
+      "options": [
+        {
+          "text": "Define the metrics and slices to monitor across normal and adversarial traffic.",
+          "why": "Juste. On sait quoi mesurer, et sur quelles tranches, avant d'instrumenter."
+        },
+        {
+          "text": "Tune the alert thresholds on the distributions observed in normal operation.",
+          "why": "Faux. Il faut des données observées : c'est après l'instrumentation."
+        },
+        {
+          "text": "Build the dashboards that display each metric by slice for the operations team.",
+          "why": "Faux. Les tableaux de bord dépendent des métriques définitives et des données émises."
+        },
+        {
+          "text": "Document the alerts and runbooks for the on-call rotation that will respond.",
+          "why": "Faux. La documentation d'astreinte vient une fois alertes et tableaux de bord en place."
+        },
+        {
+          "text": "Define the service-level objectives and the error budgets the service is held to.",
+          "why": "Juste. SLO et error budgets fixent les fenêtres de mesure et le niveau d'échec acceptable."
+        }
+      ],
+      "answer": [
+        0,
+        4
+      ],
+      "explanation": "L'instrumentation suit une spécification : métriques et tranches, puis SLO et error budgets. Les seuils d'alerte demandent des données observées ; tableaux de bord et documentation d'astreinte dépendent des définitions finales.",
+      "tip": "Avant d'instrumenter : quoi mesurer (métriques, tranches) et à quel niveau (SLO, error budget).",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L06-Q13",
+      "domain": "D4",
+      "type": "multi",
+      "stem": "You are reviewing the instrumentation of a multi-agent claims system before go-live. Which TWO findings are genuine observability gaps that should be fixed? (Select TWO.)",
+      "options": [
+        {
+          "text": "Each agent step exports a trace span to the shared tracing backend.",
+          "why": "Faux. C'est une couverture saine, pas un manque."
+        },
+        {
+          "text": "The model identity and version are not recorded with each turn.",
+          "why": "Juste. Sans cela, impossible de relier un changement de comportement à une migration de modèle."
+        },
+        {
+          "text": "Latency and token usage are emitted on every span to the metrics pipeline.",
+          "why": "Faux. C'est une couverture saine."
+        },
+        {
+          "text": "Tool-call payloads are logged with redaction of known sensitive fields.",
+          "why": "Faux. Journaliser avec masquage est la bonne pratique."
+        },
+        {
+          "text": "Correlation identifiers do not propagate across agent and tool calls.",
+          "why": "Juste. Sans identifiant de corrélation, les spans ne se relient pas en une transaction de bout en bout."
+        }
+      ],
+      "answer": [
+        1,
+        4
+      ],
+      "explanation": "Deux vrais manques : l'identité et la version du modèle absentes des artefacts de chaque tour, et des identifiants de corrélation qui ne se propagent pas. Les trois autres constats décrivent une instrumentation saine.",
+      "tip": "Cherche ce qui manque (« not recorded », « do not propagate »), pas ce qui est déjà en place.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L06-Q14",
+      "domain": "D4",
+      "type": "single",
+      "stem": "A document-summary service has an SLO of 99% of requests under 5 seconds over a 30-day window. Halfway through the window, two slow releases have consumed almost the whole error budget. Which response is most consistent with operating to an error budget?",
+      "options": [
+        {
+          "text": "Raise the latency objective to 8 seconds so that the dashboard shows the SLO as met.",
+          "why": "Faux. On déplace la cible pour masquer le problème."
+        },
+        {
+          "text": "Keep shipping features at the same pace, since the SLO window has not closed yet.",
+          "why": "Faux. Le budget est presque épuisé : continuer au même rythme mène à la violation."
+        },
+        {
+          "text": "Remove the slow requests from the SLO calculation, because they are statistical outliers.",
+          "why": "Faux. Les requêtes lentes sont précisément ce que le SLO mesure."
+        },
+        {
+          "text": "Pause risky changes and prioritize latency work until the service is back within budget.",
+          "why": "Juste. L'error budget sert à cela : quand il est consommé, la fiabilité passe avant les nouveautés."
+        }
+      ],
+      "answer": [
+        3
+      ],
+      "explanation": "Un error budget est la part d'échec acceptable sur la fenêtre du SLO. Quand il est presque consommé, on ralentit les changements risqués et on travaille la fiabilité. Modifier la cible ou exclure des requêtes revient à cesser de mesurer.",
+      "tip": "Error budget presque épuisé : on gèle le risqué et on répare, on ne retouche pas la cible.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
+    },
+    {
+      "id": "L06-Q15",
+      "domain": "D7",
+      "type": "single",
+      "stem": "During a night-time incident on a Claude-based translation service, the on-call engineer found dashboard and log links in the runbook, but did not know when to escalate or how to return to the last known-good prompt version. Which addition most directly closes the gap?",
+      "options": [
+        {
+          "text": "A longer architecture overview that explains the design rationale of each component.",
+          "why": "Faux. Utile pour comprendre, pas pour agir pendant un incident."
+        },
+        {
+          "text": "A second dashboard that shows token usage for every team that calls the service.",
+          "why": "Faux. Encore de la détection, alors que l'escalade et le retour arrière manquent."
+        },
+        {
+          "text": "Escalation paths and rollback procedures, alongside the alerts and triage steps.",
+          "why": "Juste. Un runbook relie détection, diagnostic, escalade et retour à un état sûr."
+        },
+        {
+          "text": "The full evaluation report from the last release, including the per-slice scores.",
+          "why": "Faux. Document d'acceptation, pas procédure d'astreinte."
+        }
+      ],
+      "answer": [
+        2
+      ],
+      "explanation": "Un runbook exploitable couvre toute la chaîne : alertes courantes et étapes de triage, chemins d'escalade, procédures de rollback, liens vers tableaux de bord et logs. Ici, il manquait l'escalade et le retour arrière.",
+      "tip": "Runbook complet : alertes + triage + escalade + rollback + liens.",
+      "source": {
+        "title": "Méthode d’architecte (pas de page officielle associée)"
+      }
     }
   ]
 }

@@ -13,7 +13,7 @@ function cardsHTML(level) {
         '<button type="button" class="flip-face flip-front" data-flip="' + i + '" aria-label="Retourner la fiche ' + esc(c.term) + '">' +
           '<span class="eyebrow">Fiche ' + (i + 1) + " / " + level.cards.length + "</span><h3>" + fmt(c.term) + '</h3><span class="flip-cta">' + (k ? "Maîtrisée · retourner" : "Toucher pour retourner") + "</span></button>" +
         '<div class="flip-face flip-back"><h3>' + fmt(c.term) + "</h3><p>" + fmt(c.fr) + '</p><div class="trap"><b>Piège d’examen</b><span>' + fmt(c.trap) + "</span></div>" +
-          (c.source && c.source.url ? '<p class="src">Doc officielle : <a href="' + esc(c.source.url) + '" target="_blank" rel="noopener">' + esc(c.source.title) + " ↗</a></p>" : "") +
+          (c.source && c.source.url ? '<p class="src">Doc officielle : <a href="' + esc(c.source.url) + '" target="_blank" rel="noopener">' + esc(c.source.title) + " ↗</a></p>" : c.source && c.source.title ? '<p class="src">' + esc(c.source.title) + "</p>" : "") +
           '<div class="btn-row"><button type="button" class="btn btn-small btn-ok" data-know="' + i + '">Je sais</button><button type="button" class="btn btn-small" data-again="' + i + '">À revoir</button><button type="button" class="link-btn" data-flip="' + i + '">Retourner</button></div>' +
         "</div></div></li>";
   }).join("");
@@ -47,31 +47,45 @@ function maskedDefinition(card) {
   for (const t of tokens) first = first.replace(new RegExp("\\b" + t.replace(/[-]/g, "\\-") + "s?\\b", "gi"), "▢▢▢");
   return first;
 }
+/* Chaque échauffement tire 6 fiches à relier et 5 affirmations parmi celles de l'étage. */
+const MATCH_PAIRS = 6, PIGEONS = 5;
+function pickPigeons(level) {
+  const idx = level.warmup.map((_, i) => i);
+  for (let k = 0; k < 40; k++) {
+    const set = shuffle(idx).slice(0, PIGEONS), t = set.filter((i) => level.warmup[i].answer).length;
+    if (t >= 2 && set.length - t >= 2) return set;
+  }
+  return shuffle(idx).slice(0, PIGEONS);
+}
 function warmState(n) {
   const level = byId(n);
-  if (!ui.warm[n]) ui.warm[n] = {
-    stage: "match",
-    match: { order: shuffle(level.cards.map((_, i) => i)), done: [], pick: null, mistakes: 0 },
-    pig: { i: 0, picks: [], revealed: false, key: 0 }
-  };
+  if (!ui.warm[n]) {
+    const set = shuffle(level.cards.map((_, i) => i)).slice(0, MATCH_PAIRS).sort((a, b) => a - b);
+    ui.warm[n] = {
+      stage: "match",
+      match: { set, order: shuffle(set), done: [], pick: null, mistakes: 0 },
+      pig: { set: pickPigeons(level), i: 0, picks: [], revealed: false, key: 0 }
+    };
+  }
   return ui.warm[n];
 }
+const pigItems = (level, w) => w.pig.set.map((i) => level.warmup[i]);
 function warmupHTML(level) {
   const w = warmState(level.id);
   const steps = '<div class="warm-steps"><span class="' + (w.stage === "match" ? "now" : "done") + '">1. Relier les notions</span><span class="' + (w.stage === "pigeons" ? "now" : w.stage === "done" ? "done" : "") + '">2. Tir aux pigeons</span></div>';
   if (w.stage === "match") return steps + matchHTML(level, w);
   if (w.stage === "pigeons") return steps + pigeonHTML(level, w);
-  const score = level.warmup.filter((x, i) => w.pig.picks[i] === x.answer).length;
+  const items = pigItems(level, w), score = items.filter((x, i) => w.pig.picks[i] === x.answer).length;
   return steps + '<div class="drill"><h2 class="section-title">Échauffement terminé</h2>' +
-    '<dl class="stats"><div><dt>Relier</dt><dd>' + (w.match.mistakes === 0 ? "Parfait" : plural(w.match.mistakes, "erreur")) + "</dd></div><div><dt>Pigeons</dt><dd>" + score + " / " + level.warmup.length + "</dd></div></dl>" +
+    '<dl class="stats"><div><dt>Relier</dt><dd>' + (w.match.mistakes === 0 ? "Parfait" : plural(w.match.mistakes, "erreur")) + "</dd></div><div><dt>Pigeons</dt><dd>" + score + " / " + items.length + "</dd></div></dl>" +
     '<p class="lede">' + (score >= 4 && w.match.mistakes <= 1 ? "Bonne base. Le boss t’attend." : "Relis les fiches sur les points ratés avant d’affronter le boss.") + "</p>" +
     '<div class="btn-row"><button class="btn btn-primary" type="button" data-action="tab" data-n="' + level.id + '" data-tab="boss">Affronter le boss →</button><button class="btn" type="button" data-action="warm-restart" data-n="' + level.id + '">Recommencer</button><button class="btn" type="button" data-action="tab" data-n="' + level.id + '" data-tab="cards">Revoir les fiches</button></div></div>';
 }
 function matchHTML(level, w) {
   const m = w.match;
-  const terms = level.cards.map((c, i) => '<button type="button" class="term' + (m.done.includes(i) ? " matched" : "") + (m.pick === i ? " picked" : "") + '" data-term="' + i + '"' + (m.done.includes(i) ? " disabled" : "") + ">" + fmt(c.term) + "</button>").join("");
+  const terms = m.set.map((i) => { const c = level.cards[i]; return '<button type="button" class="term' + (m.done.includes(i) ? " matched" : "") + (m.pick === i ? " picked" : "") + '" data-term="' + i + '"' + (m.done.includes(i) ? " disabled" : "") + ">" + fmt(c.term) + "</button>"; }).join("");
   const defs = m.order.map((i) => '<li><button type="button" class="def' + (m.done.includes(i) ? " matched" : "") + '" data-def="' + i + '"' + (m.done.includes(i) ? " disabled" : "") + ">" + (m.done.includes(i) ? '<b class="def-term">' + fmt(level.cards[i].term) + "</b>" : "") + "<span>" + fmt(maskedDefinition(level.cards[i])) + "</span></button></li>").join("");
-  return '<div class="match"><p class="tab-intro">Touche une notion, puis la définition qui lui correspond. ' + m.done.length + " / " + level.cards.length + (m.mistakes ? " · " + plural(m.mistakes, "erreur") : "") + "</p>" +
+  return '<div class="match"><p class="tab-intro">Touche une notion, puis la définition qui lui correspond. ' + m.done.length + " / " + m.set.length + (m.mistakes ? " · " + plural(m.mistakes, "erreur") : "") + "</p>" +
     '<div class="terms" role="group" aria-label="Notions">' + terms + '</div><ol class="defs">' + defs + "</ol></div>";
 }
 function matchClick(level, target) {
@@ -83,19 +97,19 @@ function matchClick(level, target) {
     const i = Number(d.dataset.def);
     if (i === m.pick) {
       m.done.push(i); m.pick = null; Sound.play("match");
-      if (m.done.length === level.cards.length) { Sound.play("win"); setTimeout(() => { w.stage = "pigeons"; rerenderWarm(level); }, 700); }
+      if (m.done.length === m.set.length) { Sound.play("win"); setTimeout(() => { w.stage = "pigeons"; rerenderWarm(level); }, 700); }
       rerenderWarm(level);
     } else {
       m.mistakes++; Sound.play("nomatch");
       d.classList.remove("wrong"); void d.offsetWidth; d.classList.add("wrong");
-      const p = document.querySelector(".match .tab-intro"); if (p) p.textContent = "Touche une notion, puis la définition qui lui correspond. " + m.done.length + " / " + level.cards.length + " · " + plural(m.mistakes, "erreur");
+      const p = document.querySelector(".match .tab-intro"); if (p) p.textContent = "Touche une notion, puis la définition qui lui correspond. " + m.done.length + " / " + m.set.length + " · " + plural(m.mistakes, "erreur");
     }
     return true;
   }
   return false;
 }
 function pigeonHTML(level, w) {
-  const p = w.pig, items = level.warmup, x = items[p.i];
+  const p = w.pig, items = pigItems(level, w), x = items[p.i];
   const dots = items.map((it, i) => { const pk = p.picks[i]; return '<i class="' + (pk == null ? (i === p.i ? "now" : "") : (pk === it.answer ? "done-ok" : "done-bad")) + '"></i>'; }).join("");
   let body;
   if (!p.revealed) {
@@ -125,16 +139,17 @@ function pigeonAnswer(level, val, fromDisc) {
     }
     setTimeout(() => rerenderWarm(level), reduceMotion ? 0 : 450);
   } else { Sound.play(val ? "click" : "whoosh"); rerenderWarm(level); }
-  const ok = val === level.warmup[p.i].answer;
+  const ok = val === pigItems(level, w)[p.i].answer;
   setTimeout(() => Sound.play(ok ? "match" : "nomatch"), 200);
 }
 function pigeonNext(level) {
   const w = warmState(level.id), p = w.pig;
   if (!p.revealed) return;
+  const items = pigItems(level, w);
   p.i++; p.revealed = false; p.key++;
-  if (p.i >= level.warmup.length) {
+  if (p.i >= items.length) {
     w.stage = "done";
-    const score = level.warmup.filter((x, i) => p.picks[i] === x.answer).length, s = lv(level.id);
+    const score = items.filter((x, i) => p.picks[i] === x.answer).length, s = lv(level.id);
     s.warmupDone = true; s.warmupBest = Math.max(s.warmupBest || 0, score); save();
   }
   rerenderWarm(level);
