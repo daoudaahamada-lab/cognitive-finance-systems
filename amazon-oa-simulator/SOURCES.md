@@ -128,5 +128,6 @@ LP les plus fréquents pour un Program Manager selon les guides : Customer Obses
 | 40 min + 15 min, 15 et 40 items | Cahier des charges, dans les fourchettes S1, S10 |
 | Pas de retour en arrière en examen | **Mon choix**, aucune source |
 | Clé de correction et barème | **Les miens**, déduits des LP publics. Amazon ne publie ni l'un ni l'autre |
+| Pièges, « À faire plutôt » et exemples de bonnes réponses | **Les miens**, écrits dans l'esprit des LP publics. Les histoires d'entretien sont fictives |
 
 Tous les énoncés de la banque sont **écrits pour ce projet**. Aucun item n'est repris d'un pack payant ou d'une fuite. L'étiquette de chaque item indique d'où vient son **format** et, le cas échéant, le thème public qui a inspiré le scénario.
