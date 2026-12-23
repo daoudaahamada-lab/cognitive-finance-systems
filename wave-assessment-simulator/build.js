@@ -1,8 +1,8 @@
 // Usage: node build.js   Checks the question banks, then writes simulateur-wave.html
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const src = f => fs.readFileSync(path.join(__dirname, "src", f), "utf8");
-const banks = ["bank-sim.js", "bank-style.js", "bank-interview.js"].map(src).join("\n");
-const { SLOTS, SIM, LP, THEMES, INTERVIEW } = new Function(banks + "\nreturn { SLOTS, SIM, LP, THEMES, INTERVIEW };")();
+const banks = ["bank-sim.js", "bank-style.js", "bank-interview.js", "bank-explain.js"].map(src).join("\n");
+const { SLOTS, SIM, LP, THEMES, INTERVIEW, OPTWHY, CALC, TRAPWHY, DILEMMA } = new Function(banks + "\nreturn { SLOTS, SIM, LP, THEMES, INTERVIEW, OPTWHY, CALC, TRAPWHY, DILEMMA };")();
 
 const uniq = (a, what) => assert.strictEqual(new Set(a).size, a.length, "duplicate " + what);
 uniq(SIM.map(i => i.id), "item id");
@@ -25,6 +25,10 @@ const covered = new Set(THEMES.flatMap(t => [...Object.keys(t.p), ...Object.keys
 assert(Object.keys(LP).length === 16 && Object.keys(LP).every(k => covered.has(k)), "every LP needs a theme");
 for (const s of ["I1", "I2", "I3"]) assert.strictEqual(INTERVIEW.filter(q => q.slot === s).length, 3, s);
 
-const html = src("template.html").replace("/*STYLE*/", () => src("style.css")).replace("/*SCRIPT*/", () => banks + "\n" + src("app.js"));
+for (const it of SIM) if (it.opts) assert(OPTWHY[it.id] && OPTWHY[it.id].length === 4 && (it.id[0] !== "T" || CALC[it.id]), "explanations " + it.id);
+for (const t of THEMES) assert(t.kind === "trap" ? TRAPWHY[t.id].why.length === t.pairs.length : DILEMMA[t.id].length === 2, "explanations " + t.id);
+
+const html = src("template.html").replace("/*STYLE*/", () => src("style.css")).replace("/*SCRIPT*/", () => banks + "\n" + src("app.js"))
+  .replace(/« /g, "«\u00a0").replace(/ »/g, "\u00a0»"); // French quotes never break across lines
 fs.writeFileSync(path.join(__dirname, "simulateur-wave.html"), html);
 console.log("OK:", SIM.length, "items,", THEMES.flatMap(t => t.pairs).length, "pairs,", INTERVIEW.length, "questions,", Math.round(html.length / 1024), "KB");

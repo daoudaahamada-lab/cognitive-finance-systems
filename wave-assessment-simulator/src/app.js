@@ -16,12 +16,25 @@ const intById = id => INTERVIEW.find(x => x.id === id);
 const pairOf = pid => { const [t, i] = pid.split(":"); const theme = THEMES.find(x => x.id === t); return { theme, p: theme.pairs[i][0], q: theme.pairs[i][1] }; };
 
 /* ===== storage ===== */
-let storageOK = true;
+// Falls back to memory when the browser blocks localStorage (embedded previews, some private windows).
+const mem = {};
+const storageOK = (() => { try { localStorage.setItem("wave.test", "1"); localStorage.removeItem("wave.test"); return true; } catch (e) { return false; } })();
 const store = {
-  get(k, d) { try { const v = localStorage.getItem("wave." + k); return v ? JSON.parse(v) : d; } catch (e) { storageOK = false; return d; } },
-  set(k, v) { try { localStorage.setItem("wave." + k, JSON.stringify(v)); } catch (e) { storageOK = false; } },
-  del(k) { try { localStorage.removeItem("wave." + k); } catch (e) { storageOK = false; } }
+  get(k, d) { let v = mem[k]; if (v === undefined && storageOK) try { v = localStorage.getItem("wave." + k); } catch (e) {} try { return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { const t = JSON.stringify(v); if (storageOK) try { localStorage.setItem("wave." + k, t); delete mem[k]; return; } catch (e) {} mem[k] = t; },
+  del(k) { delete mem[k]; if (storageOK) try { localStorage.removeItem("wave." + k); } catch (e) {} }
 };
+// In-page question: native confirm() is silently blocked in embedded previews.
+function ask(text, yes, no = "Annuler") {
+  return new Promise(res => {
+    const d = document.createElement("dialog"); d.className = "ask";
+    d.innerHTML = `<p>${esc(text)}</p><div class="row end">${no ? `<button class="btn" value="0">${esc(no)}</button>` : ""}<button class="btn main" value="1">${esc(yes)}</button></div>`;
+    const end = v => { d.remove(); res(v); };
+    d.addEventListener("click", e => { const b = e.target.closest("button"); if (b) end(b.value === "1"); });
+    d.addEventListener("cancel", e => { e.preventDefault(); end(false); });
+    document.body.append(d); d.showModal();
+  });
+}
 const seen = store.get("seen", {});
 const markSeen = id => { if (S.marked[id]) return; S.marked[id] = 1; seen[id] = (seen[id] || 0) + 1; store.set("seen", seen); };
 // Draw n ids, always among those seen the fewest times: no repeat until a slot is exhausted.
@@ -213,9 +226,13 @@ function stimulus(it) {
 function correction(it, a) {
   const type = slotOf(it).type;
   let h = "";
-  if (type === "rate") h = `<div class="scroll"><table><thead><tr><th>Réponse</th><th class="n">Votre note</th><th class="n">Attendu</th></tr></thead><tbody>${it.opts.map((o, i) => `<tr><td lang="en">${esc(o[0])}</td><td class="n">${a && a[i] ? `<span class="tag ${["good", "mid", "low", "low", "low"][Math.abs(a[i] - o[1])]}">${a[i]}</span>` : "aucune"}</td><td class="n">${o[1]}</td></tr>`).join("")}</tbody></table></div>`;
-  if (type === "rank") h = `<div class="scroll"><table><thead><tr><th>Option</th><th class="n">Votre rang</th><th class="n">Attendu</th></tr></thead><tbody>${it.opts.map((o, i) => `<tr><td lang="en">${esc(o)}</td><td class="n">${a && a[i] ? `<span class="tag ${["good", "mid", "low", "low"][Math.abs(a[i] - i - 1)]}">${a[i]}</span>` : "aucun"}</td><td class="n">${i + 1}</td></tr>`).join("")}</tbody></table></div>`;
-  if (type === "table") h = `<div class="stack"><p>Votre réponse : <span lang="en">${a == null ? "aucune" : esc(it.opts[a][0])}</span></p><p>Réponse attendue : <strong lang="en">${esc(it.opts[0][0])}</strong></p></div>`;
+  const why = i => `<p class="small why" lang="fr">${esc(OPTWHY[it.id][i])}</p>`;
+  if (type === "rate" || type === "rank") {
+    const rate = type === "rate", cls = ["good", "mid", "low", "low", "low"], none = rate ? "aucune" : "aucun";
+    const rows = it.opts.map((o, i) => ({ i, t: rate ? o[0] : o, e: rate ? o[1] : i + 1 })).sort((x, y) => rate ? y.e - x.e : x.e - y.e);
+    h = `<div class="scroll"><table><thead><tr><th>Réponse et explication</th><th class="n">${rate ? "Votre note" : "Votre rang"}</th><th class="n">Attendu</th></tr></thead><tbody>${rows.map(x => `<tr><td><span lang="en">${esc(x.t)}</span>${why(x.i)}</td><td class="n">${a && a[x.i] ? `<span class="tag ${cls[Math.abs(a[x.i] - x.e)]}">${a[x.i]}</span>` : none}</td><td class="n"><strong>${x.e}</strong></td></tr>`).join("")}</tbody></table></div>`;
+  }
+  if (type === "table") h = `${a == null ? "<p>Vous n'avez pas répondu.</p>" : ""}<div class="stack">${it.opts.map((o, i) => `<div class="ans ${i === 0 ? "right" : i === a ? "wrong" : ""}"><p>${i === 0 ? `<span class="tag good">${a === 0 ? "Votre réponse, correcte" : "Bonne réponse"}</span> ` : i === a ? '<span class="tag low">Votre réponse</span> ' : ""}<span lang="en">${esc(o[0])}</span></p>${why(i)}</div>`).join("")}</div><p class="brief" style="margin:0"><strong>Le calcul.</strong> ${esc(CALC[it.id])}</p>`;
   if (type === "email") {
     const r = analyseEmail(it, a);
     h = `<div class="stack"><h3>Votre e-mail (${plural(r.n, "mot")})</h3><div class="mail" lang="en">${a ? esc(a) : "Aucun texte"}</div></div>
@@ -224,7 +241,7 @@ function correction(it, a) {
     <div class="stack"><h3>Exemple de réponse solide</h3><div class="mail" lang="en">${esc(it.model)}</div></div>
     <p class="small soft">Analyse automatique par règles (longueur, structure, mots attendus) : elle peut manquer une reformulation. Comparez toujours avec l'exemple.</p>`;
   }
-  return h + `<p>${esc(it.why)}</p><p class="small soft">Principes évalués : ${lpNames(it.lp)}</p>`;
+  return h + `<p><strong>À retenir.</strong> ${esc(it.why)}</p><p class="small soft">Principes évalués : ${lpNames(it.lp)}</p>`;
 }
 
 /* ===== header and timer ===== */
@@ -272,7 +289,7 @@ function home() {
   const rad = (k, t, d) => `<label class="pick"><input type="radio" name="mode" data-mode="${k}" ${homeSel.mode === k ? "checked" : ""}><span><strong>${t}</strong><br><span class="soft small">${d}</span></span></label>`;
   return `<div class="page"><div class="stack"><h1>Préparez l'évaluation en ligne, Program Manager WAVE</h1>
   <p class="lede">Le test est en anglais, la correction en français. Les scénarios, les personnes et les chiffres sont fictifs. Les réponses attendues sont une interprétation des Leadership Principles, pas le barème d'Amazon.</p></div>
-  ${storageOK ? "" : `<p class="notice">Ce navigateur bloque la sauvegarde locale : vos scores ne seront pas conservés.</p>`}
+  ${storageOK ? "" : `<p class="notice">Ce navigateur bloque la sauvegarde locale : vos scores restent visibles jusqu'à la fermeture de cette page. Pour les garder, ouvrez le fichier directement dans Chrome, Edge, Firefox ou Safari.</p>`}
   ${cur ? `<section class="panel row"><div style="flex:1;min-width:240px"><h2>Test en cours</h2><p class="soft">${cur.mode === "exam" ? "Mode examen" : "Mode entraînement"}, commencé le ${dateFr(cur.date)}. Vous êtes au module ${NAMES[cur.mods[cur.m]]}.</p></div><button class="btn" data-act="drop">Abandonner</button><button class="btn main" data-act="resume">Reprendre</button></section>` : ""}
   <section class="panel stack" style="gap:22px"><div class="two"><fieldset><legend>Modules</legend>
   ${chk("sim", "Work Simulation", "40 min, 14 items dont 2 e-mails")}${chk("style", "Work Style Assessment", "15 min, 40 paires d'affirmations")}${chk("int", "GenAI interviewer (optionnel)", "3 questions, 30 s de préparation et 2 min de réponse")}</fieldset>
@@ -315,20 +332,35 @@ function simView() {
     : `<section class="panel"><h3>${esc(it.q)}</h3>${body}<div class="row end" style="margin-top:18px"><button class="btn main" id="go" data-act="simok" data-k="go" ${simReady(it, a) ? "" : "disabled"}>${training() ? "Check my answer" : lastItem ? "Finish module" : "Submit and continue"}</button></div></section>`}</div></div>`;
 }
 
+const chosen = (pid, v) => { const o = pairOf(pid); return v > 0 ? o.p : o.q; };
+// Explains one pair. lp/lq: letters shown for poles p and q ("" in the report).
+function advice(pid, v, lp, lq) {
+  const { theme, p, q } = pairOf(pid), n = +pid.split(":")[1];
+  const en = t => `« <span lang="en">${esc(t.replace(/\.$/, ""))}</span> »`, L = l => l ? l + ", " : "";
+  if (theme.kind === "trap") {
+    const T = TRAPWHY[theme.id];
+    return `<p><strong>Bonne réponse :</strong> ${L(lp)}${en(p)}. Elle permet de ${T.good.replace(/\.$/, "")}.</p>
+    <p><strong>${v > 0 ? "Le piège était" : "Pourquoi votre choix est un piège :"}</strong> ${v > 0 ? L(lq) + en(q) + ". " : ""}${esc(T.why[n])}</p>
+    <p><strong>Intensité.</strong> « Most like me » si c'est vrai presque toujours et que vous avez un exemple réel, sinon « More like me ».</p>`;
+  }
+  return `<p><strong>Deux bonnes réponses.</strong> Les deux phrases sont positives : aucune n'est un piège. ${esc(theme.note)}</p><p><strong>Votre choix.</strong> ${esc(DILEMMA[theme.id][v > 0 ? 0 : 1])}</p>`;
+}
 function styleView() {
   const X = S.style, pid = X.ids[X.i], { theme, p, q } = pairOf(pid), flip = X.flip[X.i], v = X.ans[pid];
   markSeen(pid);
   const A = flip ? q : p, B = flip ? p : q;
   const side = X.side || (v ? ((v > 0) !== flip ? "A" : "B") : null);
   const str = !X.side && v ? Math.abs(v) : 0;
-  const card = (s, t) => `<button class="choice" data-act="side" data-v="${s}" data-k="s${s}" aria-pressed="${side === s}" ${X.fb ? "disabled" : ""}><b>${s}</b><span>${esc(t)}</span></button>`;
+  const card = (s, t) => `<button class="choice" data-act="side" data-v="${s}" data-k="s${s}" aria-pressed="${side === s}" ${X.fb ? "disabled" : ""}${X.fb && theme.kind === "trap" && (s === "A") !== flip ? ' data-best="1"' : ""}><b>${s}</b><span>${esc(t)}</span></button>`;
   let fb = "";
   if (X.fb) {
     const prev = X.ids.slice(0, X.i).filter(x => x.startsWith(theme.id + ":") && X.ans[x]);
     const clash = prev.filter(x => X.ans[x] * v < 0);
     const poles = o => Object.entries(o).map(([k, w]) => LP[k][0] + (w < 0 ? " (signal faible)" : "")).join(", ");
-    fb = `<section class="fb" lang="fr" role="status"><div class="row"><h2>${esc(theme.fr)}</h2><span class="tag ${theme.kind === "dilemma" ? "mid" : v > 0 ? "good" : "low"}">${theme.kind === "dilemma" ? "Dilemme" : v > 0 ? "Piège évité" : "Piège"}</span></div><p>A : ${poles(flip ? theme.q : theme.p)}<br>B : ${poles(flip ? theme.p : theme.q)}</p><p>${esc(theme.note)}</p>
-    <p><strong>${!prev.length ? "Ce thème reviendra sous une autre forme." : clash.length ? "Contradiction avec la paire " + (X.ids.indexOf(clash[0]) + 1) + ", sur le même thème." : "Réponse cohérente avec vos choix précédents sur ce thème."}</strong></p><div class="row end"><button class="btn main" data-act="stylenext" data-k="sn">${X.i === X.ids.length - 1 ? "Terminer le module" : "Paire suivante"}</button></div></section>`;
+    fb = `<section class="fb" lang="fr" role="status"><div class="row"><h2>${esc(theme.fr)}</h2><span class="tag ${theme.kind === "dilemma" ? "mid" : v > 0 ? "good" : "low"}">${theme.kind === "dilemma" ? "Dilemme" : v > 0 ? "Piège évité" : "Piège"}</span></div>
+    ${advice(pid, v, flip ? "B" : "A", flip ? "A" : "B")}
+    <p><strong>Votre cohérence.</strong> ${!prev.length ? "Première apparition de ce thème. Il reviendra sous une autre forme : gardez la même ligne." : clash.length ? `Contradiction avec la paire ${X.ids.indexOf(clash[0]) + 1}, où vous aviez choisi « <span lang="en">${esc(chosen(clash[0], X.ans[clash[0]]).replace(/\.$/, ""))}</span> ». ${theme.kind === "dilemma" ? `Pour rester cohérent, il fallait choisir ${(X.ans[clash[0]] > 0) !== flip ? "A" : "B"} ici.` : `La ligne à tenir sur ce thème est celle de la réponse ${flip ? "B" : "A"}.`}` : "Réponse cohérente avec vos choix précédents sur ce thème."}</p>
+    <p class="small soft">A : ${poles(flip ? theme.q : theme.p)}. B : ${poles(flip ? theme.p : theme.q)}.</p><div class="row end"><button class="btn main" data-act="stylenext" data-k="sn">${X.i === X.ids.length - 1 ? "Terminer le module" : "Paire suivante"}</button></div></section>`;
   }
   return `<div class="page"><h1 style="font-size:1.25rem">Which statement describes you better?</h1><div class="pair">${card("A", A)}${card("B", B)}</div>
   ${X.fb ? fb : `<div class="much" role="group" aria-label="How much like you">${[1, 2].map(n => `<button class="btn" data-act="much" data-v="${n}" data-k="m${n}" aria-pressed="${str === n}" ${side ? "" : "disabled"}>${n === 1 ? "More like me" : "Most like me"}</button>`).join("")}</div>
@@ -350,7 +382,7 @@ function intFeedback(it, a, i) {
   const c = checkInterview(a), url = AUDIO[it.id];
   return `<h2>Retour sur votre réponse</h2>${a && a.audio ? `${url ? `<audio controls src="${url}"></audio>` : `<p class="soft">L'enregistrement n'est plus disponible : il n'est gardé que pendant la session.</p>`}<fieldset><legend>Réécoutez-vous et cochez ce qui est présent</legend>${STAR.map((s, n) => `<label class="pick"><input type="checkbox" data-self="${i}" data-n="${n}" ${c[n] ? "checked" : ""}><span>${s}</span></label>`).join("")}</fieldset>`
     : `<div class="mail" lang="en">${a && a.text ? esc(a.text) : "Aucune réponse"}</div><ul class="checks">${STAR.map((s, n) => `<li><span class="tag ${c[n] ? "good" : "low"}">${c[n] ? "Présent" : "Absent"}</span><span>${s}</span></li>`).join("")}</ul><p class="small soft">Détection automatique par mots-clés : fiez-vous aussi à votre relecture.</p>`}
-  <p>${esc(it.tip)}</p><p class="small soft">Principes visés : ${lpNames(it.lp)}</p>`;
+  <p><strong>Ce qui ferait une bonne réponse.</strong> ${esc(it.tip)}</p><div class="stack"><h3>Trame à remplir avec vos vrais faits</h3><div class="scroll"><table><tbody>${FRAME.map(f => `<tr><td style="white-space:nowrap">${f[0]}</td><td lang="en">${esc(f[1])}</td></tr>`).join("")}</tbody></table></div></div><p class="small soft">Principes visés : ${lpNames(it.lp)}</p>`;
 }
 
 function reportView() {
@@ -370,8 +402,8 @@ function reportView() {
     const say = o => { const p = pairOf(o.pid); return `« <span lang="en">${esc(o.v > 0 ? p.p : p.q)}</span> » (paire ${o.no}, <span lang="en">${Math.abs(o.v) === 2 ? "most" : "more"} like me</span>)`; };
     h += `<section class="stack"><h2>Work Style</h2><div class="panel stack" style="gap:20px">
     <div class="stack"><h3>Cohérence : ${pct(st.consistency)} %</h3><p>${!st.done ? "Aucune réponse enregistrée." : st.consistency >= .85 ? "Vos réponses restent stables quand un thème revient sous une autre forme." : st.consistency >= .7 ? "Votre profil est lisible, avec quelques hésitations sur les reformulations." : "Vos réponses changent souvent de sens selon la formulation. Des réponses au hasard donneraient environ 58 %."} ${st.done < X.style.ids.length ? "Paires répondues : " + st.done + " sur " + X.style.ids.length + "." : ""}</p></div>
-    <div class="stack"><h3>Contradictions détectées : ${st.contra.length}</h3>${st.contra.length ? `<ul class="contra">${st.contra.map(c => `<li><strong>${esc(c.theme.fr)}</strong><br>${say(c.a)}<br>${say(c.b)}</li>`).join("")}</ul>` : "<p>Aucune.</p>"}</div>
-    <div class="stack"><h3>Formulations pièges choisies : ${st.trapMiss} sur ${st.trapN}</h3>${[...new Set(X.style.ids.filter(p => X.style.ans[p] < 0 && pairOf(p).theme.kind === "trap").map(p => pairOf(p).theme))].map(t => `<p><strong>${esc(t.fr)}.</strong> ${esc(t.note)}</p>`).join("") || "<p>Vous les avez toutes évitées.</p>"}</div>
+    <div class="stack"><h3>Contradictions détectées : ${st.contra.length}</h3>${st.contra.length ? `<ul class="contra">${st.contra.map(c => `<li><strong>${esc(c.theme.fr)}</strong><br>${say(c.a)}<br>${say(c.b)}<br>${c.theme.kind === "trap" ? `<strong>Ligne à tenir :</strong> celle de la première phrase. Il faut ${esc(TRAPWHY[c.theme.id].good)}` : "<strong>Ligne à tenir :</strong> l'une ou l'autre, mais la même à chaque fois. Choisissez celle qui décrit ce que vous faites le plus souvent."}</li>`).join("")}</ul>` : "<p>Aucune.</p>"}</div>
+    <div class="stack"><h3>Formulations pièges choisies : ${st.trapMiss} sur ${st.trapN}</h3>${X.style.ids.filter(p => X.style.ans[p] < 0 && pairOf(p).theme.kind === "trap").map(p => `<div class="ans wrong"><p><span class="tag low">Votre choix, paire ${X.style.ids.indexOf(p) + 1}</span> <span lang="en">${esc(pairOf(p).q)}</span></p>${advice(p, X.style.ans[p], "", "")}</div>`).join("") || (st.done ? "<p>Vous les avez toutes évitées.</p>" : "<p>Aucune réponse à analyser.</p>")}</div>
     <div class="stack"><h3>Principes sur lesquels vous paraissez faible</h3>${weak.length ? `<ul class="contra">${weak.map(([k, s]) => `<li><strong>${LP[k][0]}</strong> (${pct(s)} %). ${esc(LP[k][1])}</li>`).join("")}</ul>` : "<p>Aucun principe sous 45 %.</p>"}</div></div></section>`;
   }
   if (X.int) h += `<section class="stack"><h2>Entretien GenAI</h2>${X.int.ids.map((id, i) => `<div class="panel stack" style="gap:14px"><h3 lang="en">${esc(intById(id).q)}</h3>${intFeedback(intById(id), X.int.ans[id], i)}</div>`).join("")}</section>`;
@@ -396,8 +428,16 @@ function step(X) { if (X.i >= X.ids.length - 1) return endModule(); X.i++; X.fb 
 async function openMic() {
   try {
     if (!navigator.mediaDevices || !window.MediaRecorder) throw 0;
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true }); return true;
-  } catch (e) { micError = "The microphone is not available. Check the browser permission, or type your answers."; S.int.input = "text"; return false; }
+    let late = false;
+    const asked = navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { if (late) s.getTracks().forEach(t => t.stop()); return s; });
+    asked.catch(() => {});
+    stream = await Promise.race([asked, new Promise((_, no) => setTimeout(() => { late = true; no(new Error("timeout")); }, 30000))]);
+    new MediaRecorder(stream); return true;
+  } catch (e) {
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    micError = "The microphone is not available here. Your answers will be typed instead: press the button to start. To record your voice, open the file directly in your browser and allow the microphone.";
+    if (S && S.int) S.int.input = "text"; return false;
+  }
 }
 function stopMic() { stopRec(); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
 function startRec(id) {
@@ -407,7 +447,10 @@ function startRec(id) {
   r.start();
 }
 function stopRec() { if (rec && rec.state !== "inactive") rec.stop(); rec = null; }
+let stepAt = 0;
+function intClick() { if (Date.now() - stepAt > 400) intNext(); } // a double click must not skip the answer
 function intNext() {
+  stepAt = Date.now();
   const X = S.int, id = X.ids[X.i];
   if (X.step === "prep") {
     X.step = "answer"; X.left = DUR.answer;
@@ -423,42 +466,43 @@ function intNext() {
 function intGo() { const X = S.int; if (X.i >= X.ids.length - 1) return endModule(); X.i++; X.step = "prep"; X.left = DUR.prep; save(); render(true); }
 
 /* ===== events ===== */
+const showFb = () => { const y = $(".fb").getBoundingClientRect().top + scrollY - 70; if (y + 200 > innerHeight) scrollTo(0, y); };
 const ACT = {
   async start() {
     const mods = ["sim", "style", "int"].filter(k => homeSel[k]);
-    if (!mods.length) return alert("Choisissez au moins un module.");
-    if (store.get("current", null) && !confirm("Un test est en cours. Le remplacer par un nouveau ?")) return;
+    if (!mods.length) return ask("Choisissez au moins un module.", "Compris", "");
+    if (store.get("current", null) && !await ask("Un test est en cours. Le remplacer par un nouveau ?", "Remplacer")) return;
     newSession(homeSel.mode, mods); render(true);
   },
-  resume() { S = store.get("current", null); S.phase = "intro"; view = "test"; if (mod() === "int" && S.int.step === "answer") { S.int.step = "prep"; S.int.left = DUR.prep; } render(true); },
-  drop() { if (confirm("Abandonner le test en cours ? Il ne sera pas noté.")) { store.del("current"); render(); } },
+  resume() { S = store.get("current", null); if (!S) return render(true); S.phase = "intro"; view = "test"; if (mod() === "int" && S.int.step === "answer") { S.int.step = "prep"; S.int.left = DUR.prep; } render(true); },
+  async drop() { if (await ask("Abandonner le test en cours ? Il ne sera pas noté.", "Abandonner", "Garder")) { store.del("current"); render(); } },
   async begin() {
     micError = "";
-    if (mod() === "int" && S.int.input === "audio" && !stream) { const s = S; const ok = await openMic(); if (S !== s || view !== "test") return stopMic(); if (!ok) return render(); }
+    if (mod() === "int" && S.int.input === "audio" && !stream) { const s = S, b = $('[data-act="begin"]'); b.disabled = true; b.textContent = "Waiting for the microphone..."; const ok = await openMic(); if (S !== s || view !== "test") return stopMic(); if (!ok) return render(); }
     last = Date.now(); S.phase = "run"; save(); render(true);
   },
   quit() { save(); stopMic(); S = null; view = "home"; render(true); },
   home() { view = "home"; report = null; render(true); },
   open(d) { const h = store.get("history", []).find(x => String(x.S.id) === d.v); if (h) { report = h.S; view = "report"; render(true); } },
-  clear() { if (confirm("Effacer tous les scores et la liste des questions déjà vues ?")) { store.del("history"); store.del("seen"); Object.keys(seen).forEach(k => delete seen[k]); render(); } },
+  async clear() { if (await ask("Effacer tous les scores et la liste des questions déjà vues ?", "Effacer")) { store.del("history"); store.del("seen"); Object.keys(seen).forEach(k => delete seen[k]); render(); } },
   val(d) {
     const X = S.sim, id = X.ids[X.i], a = X.ans[id] = X.ans[id] || {}, v = +d.v;
     if (slotOf(simById(id)).type === "rank") Object.keys(a).forEach(k => { if (a[k] === v) delete a[k]; });
     a[d.i] = v; save(); render();
   },
   choose(d) { const X = S.sim; X.ans[X.ids[X.i]] = +d.i; save(); render(); },
-  simok() { const X = S.sim; if (training()) { X.fb = true; save(); render(); const f = $(".fb"); f.scrollIntoView({ block: "start" }); window.scrollBy(0, -70); } else step(X); },
+  simok() { const X = S.sim; if (training()) { X.fb = true; save(); render(); showFb(); } else step(X); },
   simnext() { step(S.sim); },
   side(d) { S.style.side = d.v; render(); },
   much(d) {
     const X = S.style, pid = X.ids[X.i], flip = X.flip[X.i], v = X.ans[pid];
     const side = X.side || (v ? ((v > 0) !== flip ? "A" : "B") : null); if (!side) return;
     X.ans[pid] = ((side === "A") !== flip ? 1 : -1) * d.v; X.side = null;
-    if (training()) { X.fb = true; save(); render(); $('[data-act="stylenext"]').focus(); } else step(X);
+    if (training()) { X.fb = true; save(); render(); showFb(); $('[data-act="stylenext"]').focus({ preventScroll: true }); } else step(X);
   },
   stylenext() { step(S.style); },
   styleback() { const X = S.style; X.i--; X.side = null; save(); render(true); },
-  intnext: intNext, intgo: intGo
+  intnext: intClick, intgo: intGo
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) ACT[b.dataset.act](b.dataset); });
 document.addEventListener("input", e => {
@@ -479,5 +523,9 @@ document.addEventListener("keydown", e => {
   if (k === "a" || k === "b") ACT.side({ v: k.toUpperCase() });
   if (k === "1" || k === "2") ACT.much({ v: +k });
 });
-window.addEventListener("beforeunload", save);
+window.addEventListener("pagehide", save);
+document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+const oops = m => { if ($("#oops")) return; const n = document.createElement("p"); n.id = "oops"; n.className = "notice"; n.textContent = "Une erreur est survenue (" + m + "). Rechargez la page : votre test en cours est sauvegardé."; $("#app").prepend(n); };
+window.addEventListener("error", e => oops(e.message));
+window.addEventListener("unhandledrejection", e => oops(e.reason && e.reason.message || "inconnue"));
 render(true);
