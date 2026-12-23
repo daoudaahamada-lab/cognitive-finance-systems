@@ -692,8 +692,8 @@ document.addEventListener("click",async e=>{
   else if(A==="check"){if(recNow)await recStop();if(guard()){warned=null;cur.shown[mod()+cur.i]=1;save(CK,cur);view.keep=true;render();$(".fb").scrollIntoView({block:"start"})}}
   else if(A==="stm"){const k="sty"+cur.i;cur.ans[k]={c:b.dataset.c,f:null};save(CK,cur);view.keep=true;render();const f=$(".stm.on");if(f)f.focus({preventScroll:true})}
   else if(A==="force"){cur.ans["sty"+cur.i].f=b.dataset.f;save(CK,cur);view.keep=true;render();$(".actions .btn").focus({preventScroll:true})}
-  else if(A==="meet"){const id=b.dataset.id,x=items(cur,"sim").find(y=>y.meet&&y.meet.id===id);if(cur.mode==="exam"&&(cur.views[id]||0)>=2)return;cur.views[id]=(cur.views[id]||0)+1;save(CK,cur);
-    dlg(`<h2>${esc(x.meet.title)}</h2><dl class="tr">${x.meet.l.map(l=>`<dt>${esc(l[0])}</dt><dd>${esc(l[1])}</dd>`).join("")}</dl>`,()=>{if(view.r==="run"&&cur){view.keep=true;render()}})}
+  else if(A==="meet"){const id=b.dataset.id,x=items(cur,"sim").find(y=>y.meet&&y.meet.id===id);if($("#dlg").open||cur.mode==="exam"&&(cur.views[id]||0)>=2)return;cur.views[id]=(cur.views[id]||0)+1;save(CK,cur);view.keep=true;render();
+    dlg(`<h2>${esc(x.meet.title)}</h2><dl class="tr">${x.meet.l.map(l=>`<dt>${esc(l[0])}</dt><dd>${esc(l[1])}</dd>`).join("")}</dl>`)}
   else if(A==="past"){const i=+b.dataset.i;if(i!==cur.i){const y=items(cur,"sim")[i];dlg(msg(y))}}
   else if(A==="close"){b.closest("dialog").close()}
   else if(A==="rec"){const k=b.dataset.k;if(recNow){await recStop();view.keep=true;render()}else{try{await recStart(k);b.textContent="Arrêter l'enregistrement";$("#recmsg").textContent="Enregistrement en cours."}catch(err){$("#recmsg").textContent="Micro indisponible. Répondez par écrit."}}}
@@ -702,7 +702,7 @@ document.addEventListener("click",async e=>{
   else if(A==="iend")iend();
   else if(A==="tab"){view.tab=b.dataset.t;view.keep=true;render()}
 });
-function dlg(h,after){const d=$("#dlg");d.innerHTML=`<div class="en" lang="en">${h}</div><p><button class="btn" data-a="close">Close</button></p>`;d.onclose=()=>after&&after();d.showModal();d.scrollTop=0}
+function dlg(h){const d=$("#dlg");d.innerHTML=`<div class="en" lang="en">${h}</div><p><button class="btn" data-a="close">Close</button></p>`;d.showModal();d.scrollTop=0}
 addEventListener("beforeunload",e=>{if(recNow)e.preventDefault()});
 
 /* ---------- correction affichée ---------- */
