@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur d'évaluation, Program Manager WAVE</title>
+<style>
+:root{color-scheme:light;--ink:#1c2530;--soft:#55616e;--line:#d5dbe1;--bg:#f1f3f5;--panel:#fff;--accent:#17557a;--accent-bg:#e6eff5;--ok:#1d6b45;--ok-bg:#e5f2eb;--bad:#a13325;--bad-bg:#f9e9e6;--warn:#7d5300;--warn-bg:#faf0d9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+h1,h2,h3,p,ul,ol{margin:0}
+h1{font-size:1.6rem;line-height:1.25;font-weight:650;text-wrap:balance}
+h2{font-size:1.2rem;font-weight:650;line-height:1.3}
+h3{font-size:1rem;font-weight:650}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #7fb2d1;outline-offset:2px}
+main:focus,h1:focus,h2:focus{outline:none}
+#bar{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff}
+.bar{display:flex;align-items:center;gap:8px 20px;padding:10px 24px;flex-wrap:wrap}
+.bar strong{font-weight:600}
+.bar .grow{flex:1}
+.bar .muted{color:#c3ccd5}
+.timer{font-variant-numeric:tabular-nums;font-weight:650;padding:2px 10px;border:1px solid #61707f;border-radius:4px}
+.timer.low{background:#fff;color:var(--bad);border-color:#fff}
+.bar button{background:none;border:1px solid #61707f;color:#fff;border-radius:4px;padding:3px 12px}
+.prog{height:4px;background:#3b4856}.prog i{display:block;height:4px;background:#7fb2d1}
+.page{max-width:980px;margin:0 auto;padding:32px 24px 72px;display:grid;gap:28px}
+.page>*{min-width:0}
+.stack{display:grid;gap:12px}.stack>*{min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:22px 24px}
+.soft{color:var(--soft)}.small{font-size:.9rem}
+.lede{max-width:68ch;color:var(--soft)}
+.btn{background:#fff;border:1px solid #9aa7b3;border-radius:4px;padding:9px 18px;font-weight:600}
+.btn:hover{border-color:var(--accent)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.main:hover{background:#0f4364}
+.btn:disabled{background:#e6e9ec;border-color:#d5dbe1;color:#6b7682;cursor:not-allowed}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.end{justify-content:flex-end}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}
+legend{padding:0;font-weight:650;margin-bottom:8px}
+.pick{display:flex;gap:10px;align-items:flex-start}
+.pick input{margin:5px 0 0;width:16px;height:16px;flex:none;accent-color:var(--accent)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:650;background:#f6f8f9}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* simulation */
+.desk{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:calc(100vh - 54px)}
+.inbox{background:#fff;border-right:1px solid var(--line);font-size:.9rem}
+.inbox h2{font-size:.95rem;padding:14px 18px;border-bottom:1px solid var(--line)}
+.inbox ol{list-style:none;padding:0}
+.inbox li{display:grid;grid-template-columns:46px minmax(0,1fr);padding:9px 18px;border-bottom:1px solid #e9edf0;color:var(--soft)}
+.inbox li b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inbox li span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inbox li.on{background:var(--accent-bg);color:var(--ink)}
+.work{padding:24px 28px 72px;display:grid;gap:20px;align-content:start;max-width:940px;min-width:0}
+.work>*{min-width:0}
+.msg .head{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
+.msg .head p{color:var(--soft);font-size:.92rem}
+.msg p.body{white-space:pre-line;max-width:70ch}
+.chat{display:grid;gap:12px}
+.chat div{background:#f3f6f8;border-radius:6px;padding:9px 14px;max-width:62ch;justify-self:start}
+.chat b{display:block;font-size:.86rem;color:var(--soft);font-weight:600}
+.brief{background:var(--warn-bg);padding:11px 16px;border-radius:4px;margin-top:16px;max-width:74ch}
+.msg .scroll{margin-top:16px}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.scale{display:flex;gap:6px}
+.scale button{width:42px;height:42px;border:1px solid #9aa7b3;background:#fff;border-radius:4px;font-variant-numeric:tabular-nums}
+.scale button:hover{border-color:var(--accent)}
+.scale button[aria-pressed=true],.choice[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.choice{display:block;width:100%;text-align:left;background:#fff;border:1px solid #9aa7b3;border-radius:4px;padding:12px 16px}
+.choice:hover{border-color:var(--accent)}
+.ends{display:flex;justify-content:flex-end;font-size:.86rem;color:var(--soft);padding-bottom:8px}
+.ends span{width:234px;display:flex;justify-content:space-between}
+textarea{width:100%;min-height:250px;padding:12px 14px;border:1px solid #9aa7b3;border-radius:4px;background:#fff;resize:vertical}
+/* work style */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pair .choice{padding:26px 24px;font-size:1.1rem;min-height:140px;display:grid;gap:8px;align-content:start}
+.pair .choice b{font-size:.9rem;font-weight:600;opacity:.8}
+.much{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.much .btn{min-width:200px}
+.much .btn[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+/* feedback */
+.fb{border:1px solid #b9cbd7;background:#f4f8fa;border-radius:6px;padding:20px 24px;display:grid;gap:14px}
+.fb>*{min-width:0}
+.fb p{max-width:74ch}
+.tag{display:inline-block;padding:1px 9px;border-radius:3px;font-weight:600;font-size:.9rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.good{background:var(--ok-bg);color:var(--ok)}.mid{background:var(--warn-bg);color:var(--warn)}.low{background:var(--bad-bg);color:var(--bad)}
+.sums{display:flex;flex-wrap:wrap;gap:14px 44px}
+.sums div span{display:block;color:var(--soft);font-size:.92rem}
+.sums div b{font-size:1.9rem;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums}
+.prio{padding-left:1.3em;display:grid;gap:16px}
+.prio li::marker{font-weight:650}
+.prio p{max-width:74ch}
+.meter{display:grid;grid-template-columns:minmax(50px,1fr) 3.2em;gap:10px;align-items:center;min-width:130px;font-variant-numeric:tabular-nums}
+.meter i{height:8px;background:#e3e8ec;border-radius:2px;overflow:hidden}.meter i u{display:block;height:8px;background:var(--accent)}
+.meter span{text-align:right}
+details{background:#fff;border:1px solid var(--line);border-radius:6px}
+details+details{margin-top:-4px}
+summary{padding:12px 18px;cursor:pointer}
+summary .tag{float:right;margin-left:12px}
+details>div{padding:4px 18px 18px;display:grid;gap:14px}
+details>div>*{min-width:0}
+.mail{white-space:pre-wrap;background:#f6f8f9;border-radius:4px;padding:14px 18px;overflow-wrap:anywhere}
+.checks{list-style:none;padding:0;display:grid;gap:5px}
+.checks li{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px}
+.contra{padding-left:1.2em;display:grid;gap:12px}
+audio{width:100%;max-width:480px}
+.notice{background:var(--warn-bg);padding:11px 16px;border-radius:4px}
+@media(max-width:820px){.desk{grid-template-columns:minmax(0,1fr)}.inbox{display:none}.two,.pair{grid-template-columns:minmax(0,1fr)}.pair .choice{min-height:0;padding:18px}.opt{grid-template-columns:minmax(0,1fr)}.ends{justify-content:flex-start}.work,.page{padding-left:16px;padding-right:16px}.bar{padding:10px 16px}.panel{padding:18px 16px}}
+@media print{#bar,.btn{display:none}body{background:#fff}}
+
+</style>
+</head>
+<body>
+<header id="bar"></header>
+<main id="app" tabindex="-1"></main>
+<noscript>Ce simulateur a besoin de JavaScript.</noscript>
+<script>
+"use strict";
+// Work Simulation bank: 14 slots x 3 variants. All people, figures and situations are fictional.
+// rate : opts = [text, expected 1-5]   rank : opts from best to worst   table : opts = [text, credit 0-1], first = correct
+const SLOTS = [
+  { id: "K1", type: "rank",  time: "08:50", theme: "Priorisation et retard de MVP" },
+  { id: "T1", type: "table", time: "09:15", theme: "Taux ou volume absolu" },
+  { id: "R1", type: "rate",  time: "09:40", theme: "Conseil, MVP ou engineering" },
+  { id: "T2", type: "table", time: "10:10", theme: "Mauvais dénominateur" },
+  { id: "R2", type: "rate",  time: "10:40", theme: "Expert métier qui crée son agent" },
+  { id: "E1", type: "email", time: "11:15", theme: "E-mail : situation difficile" },
+  { id: "K2", type: "rank",  time: "11:50", theme: "Risque de sécurité des données" },
+  { id: "T3", type: "table", time: "13:10", theme: "Corrélation ou cause" },
+  { id: "R3", type: "rate",  time: "13:40", theme: "Client externe et démo" },
+  { id: "K3", type: "rank",  time: "14:15", theme: "Handover à l'équipe ops" },
+  { id: "T4", type: "table", time: "14:45", theme: "Coûts cloud" },
+  { id: "R4", type: "rate",  time: "15:20", theme: "Guardrails et données sensibles" },
+  { id: "K4", type: "rank",  time: "16:00", theme: "Urgence et conflit de parties prenantes" },
+  { id: "E2", type: "email", time: "16:40", theme: "E-mail : cadrer une demande" }
+];
+
+const SIM = [
+/* ---------- K1 : prioritisation / MVP delay ---------- */
+{ id: "K1a", lp: ["BA", "ET", "CO"], from: "Inbox", role: "4 unread messages", subj: "Start of day",
+  body: [["Lucía Ferrer, Security partner", "An access key for the Milan prototype is visible in a shared notebook. Around 300 people can open it."],
+         ["Tomasz Zielinski, Site lead, Wrocław", "Looking forward to the 14:00 demo. One thing: the dock chart shows yesterday's numbers twice."],
+         ["Priya Raman, your manager", "Please send me two lines on the pilot for the monthly report by noon tomorrow."],
+         ["Vendor events team", "Can you confirm which workshop you will join next month?"]],
+  q: "You have a free hour before your first meeting. Rank these actions from the one to do first to the one to do last.",
+  opts: ["Have the exposed key revoked and confirm to Lucía", "Correct the dock chart with Marcus, your engineer, before the 14:00 demo", "Write the two lines Priya needs for the monthly report", "Choose a workshop and reply to the vendor events team"],
+  why: "Une clé exposée à 300 personnes est un risque actif qui grandit à chaque minute : on contient d'abord (Bias for Action, Earn Trust). La démo de 14 h touche le client du MVP aujourd'hui, le rapport n'est dû que demain midi. Le piège : faire passer la demande de Priya en premier parce qu'elle est votre manager." },
+{ id: "K1b", lp: ["ET", "DR", "OW"], from: "Marcus Oyelaran", role: "Solutions engineer, WAVE", subj: "Carrier feed is late",
+  body: "Hi,\n\nThe carrier team just confirmed that their data feed will arrive two weeks late. Our launch with the transport planning team is in three weeks, and the feed covers three of our five data sources.\n\nThe other two sources work today. I have not told anyone else yet.\n\nMarcus",
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Tell the sponsor today, with two options (reduced scope on time, or full scope two weeks later) and your recommendation", "Work out with Marcus what is feasible without the feed, then inform the sponsor at Thursday's project review", "Keep the launch date and scope, and ask the team to work the next two weekends so that the delay is absorbed", "Keep the project status green until the carrier team has confirmed a firm new date, to avoid worrying the sponsor with a delay that may still change"],
+  why: "Le sponsor doit pouvoir arbitrer tôt, avec des options et une recommandation (Earn Trust, Ownership). Replanifier d'abord est utile mais lui fait perdre plusieurs jours. Les week-ends n'accélèrent pas un flux qui dépend d'une autre équipe, et afficher un statut vert que l'on sait faux détruit la confiance." },
+{ id: "K1c", lp: ["DR", "DD", "HB"], from: "Priya Raman", role: "Senior Manager, WAVE", subj: "Next build capacity",
+  body: "We have room for one MVP now and probably a second one in a month. Four teams are asking. In which order should we commit build capacity?\n\nPriya",
+  table: { head: ["Request", "Sites", "Est. hours saved / month", "Data", "Business owner"], rows: [["Dock-delay alerts", "11", "900", "Ready", "Named"], ["Invoice-dispute triage", "6", "700", "Ready in 3 weeks", "Named"], ["Shift-swap assistant", "2", "120", "Ready", "Named; an existing tool covers most of it"], ["Contract Q&A (asked by a VP)", "Unknown", "Not estimated", "No access yet", "Not named"]] },
+  q: "Rank the requests from the first to receive build capacity to the last.",
+  opts: ["Dock-delay alerts", "Invoice-dispute triage", "Shift-swap assistant", "Contract Q&A"],
+  why: "Dock-delay réunit valeur, données et responsable ; le tri des litiges sera prêt quand la deuxième place se libère. Shift-swap relève plutôt du conseil, puisqu'un outil existe. Contract Q&A n'a ni données, ni responsable, ni bénéfice estimé : le grade du demandeur n'est pas un critère (Have Backbone, Dive Deep)." },
+
+/* ---------- T1 : rate vs absolute volume ---------- */
+{ id: "T1a", lp: ["DD", "DR"], from: "Aiko Tanaka", role: "Program analyst, WAVE", subj: "Damage detection: which site first?",
+  body: "We can install the damage-detection MVP at one site this quarter. The pilot suggests it prevents about 25% of damaged parcels, whatever the site. A damaged parcel costs roughly the same everywhere.",
+  table: { head: ["Site", "Parcels / week", "Damage rate"], rows: [["Wrocław", "410,000", "0.42%"], ["Milan", "155,000", "0.70%"], ["Lyon", "62,000", "1.30%"], ["Leeds", "38,000", "1.55%"]] },
+  q: "Where should the MVP go first?",
+  opts: [["Wrocław, because it would avoid the largest number of damaged parcels", 1], ["Leeds, because its damage rate is almost four times the rate in Wrocław", 0], ["Milan, because it offers the best balance between volume and damage rate", 0.2], ["Lyon, because its rate is high and its volume is well above that of Leeds", 0]],
+  why: "Wrocław : 410 000 × 0,42 % = 1 722 colis abîmés par semaine, soit environ 430 évités. Milan 1 085, Lyon 806, Leeds 589. Le taux le plus élevé attire l'œil, mais à coût et efficacité égaux c'est le volume absolu qui compte (Dive Deep, Deliver Results)." },
+{ id: "T1b", lp: ["DD", "DR", "FR"], from: "Henrik Dahl", role: "Director, Last Mile EU", subj: "Pilot results: we can fund one station",
+  body: "The address-quality agent ran at four stations for one month. Running it costs the same at each station and I can only keep funding one next month. Which one?",
+  table: { head: ["Station", "Stops / month", "Failed deliveries before", "Failed deliveries with agent"], rows: [["Antwerp", "12,000", "8.0%", "6.0%"], ["Barcelona", "90,000", "5.0%", "4.4%"], ["Hamburg", "150,000", "3.0%", "2.8%"], ["Porto", "5,000", "10.0%", "7.0%"]] },
+  q: "Assuming these reductions hold, which station should keep the agent?",
+  opts: [["Barcelona", 1], ["Porto, which has the largest drop in its failure rate", 0], ["Hamburg, which has the largest number of stops", 0.2], ["Antwerp, which has a strong drop on a meaningful volume", 0]],
+  why: "Livraisons sauvées par mois : Barcelone 90 000 × 0,6 pt = 540 ; Hambourg 300 ; Anvers 240 ; Porto 150. Ni la plus forte baisse du taux (Porto), ni le plus gros volume (Hambourg) ne donne la réponse : il faut multiplier les deux (Dive Deep, Frugality)." },
+{ id: "T1c", lp: ["DD", "CO", "FR"], from: "Marcus Oyelaran", role: "Solutions engineer, WAVE", subj: "One sprint left on the support assistant",
+  body: "We have one sprint left. We can add content for one ticket category. In each case I expect the auto-resolution rate to rise by about 10 percentage points. Goal: free as much support time as possible for the sites.",
+  table: { head: ["Category", "Tickets / month", "Auto-resolved today", "Minutes per manual ticket"], rows: [["Access reset", "1,200", "35%", "4"], ["Carrier dispute", "300", "5%", "45"], ["Shift query", "2,600", "60%", "3"], ["Stock discrepancy", "900", "20%", "20"]] },
+  q: "Which category should you choose?",
+  opts: [["Stock discrepancy", 1], ["Shift query, because it generates by far the most tickets", 0], ["Carrier dispute, because it has the lowest rate and the longest handling time", 0.2], ["Access reset, because it is simple and frequent", 0]],
+  why: "Temps libéré = tickets × 10 % × minutes : Stock discrepancy 1 800 min, Carrier dispute 1 350, Shift query 780, Access reset 480. Le volume seul et le taux le plus faible sont deux leurres ; l'objectif énoncé est le temps rendu aux sites (Customer Obsession, Dive Deep)." },
+
+/* ---------- R1 : advice vs MVP vs engineering ---------- */
+{ id: "R1a", lp: ["CO", "FR", "IS"], from: "Elena Costa", role: "Head of Planning, EU", subj: "We need an agent for forecast comments",
+  body: "Hello,\n\nMy nine planners each spend about six hours a week consolidating forecast comments from spreadsheets. Every country uses its own template. I would like WAVE to build an agent for this. When can you start?\n\nElena",
+  brief: "WAVE offers three routes: advice (the team solves it with approved tools), an MVP (six to eight weeks), or a case for engineering investment (several quarters).",
+  q: "Rate the effectiveness of each response.",
+  opts: [["Propose one week of advice, with a target for hours saved and a date to decide together whether an MVP is justified", 5], ["Watch two planners do the task, then test whether one common template removes most of the effort", 4], ["Start a six-week MVP now, since the hours lost are documented, the team is motivated and a working tool proves its value faster than a study", 2], ["Reply that nine planners is too small for WAVE and send her the self-service documentation", 1]],
+  why: "Le problème vient peut-être des modèles différents, pas de l'absence d'un agent : le conseil est la voie la moins chère pour le savoir (Frugality, Invent and Simplify). L'observation est très bonne, mais sans mesure ni date de décision. Construire tout de suite ou refuser sans creuser ignore le vrai besoin d'Elena (Customer Obsession)." },
+{ id: "R1b", lp: ["TB", "OW", "HS"], from: "Henrik Dahl", role: "Director, Last Mile EU", subj: "Roll out to all 14 stations before peak",
+  body: "The address-quality agent has clearly reduced driver calls at our three pilot stations. I want it at all 14 stations before peak, which is nine weeks away. What do you need from me?\n\nHenrik",
+  brief: "What you know: Marcus runs two scripts by hand every morning to keep the MVP working. Nobody is on call for it.",
+  q: "Rate the effectiveness of each response.",
+  opts: [["Write a one-page case for engineering investment, covering results, gaps and cost, and offer Henrik two more stations in the meantime", 5], ["Ask Marcus what would break first at 14 stations and share the answer with Henrik before you discuss dates", 4], ["Tell Henrik the MVP stays at three stations and that you will contact him once engineering has made a decision", 2], ["Extend the MVP to all 14 stations, ask Marcus to extend his scripts, and improve reliability once peak is over, as the results at the first three stations speak for themselves", 1]],
+  why: "Un MVP tenu par deux scripts manuels ne passe pas à 14 sites en pleine peak : c'est le moment de défendre un investissement engineering tout en gardant l'élan (Think Big, Ownership). Chiffrer ce qui casse est un bon début, mais ne trace pas encore de chemin. Déployer tel quel met les opérations en danger (Highest Standards)." },
+{ id: "R1c", lp: ["IS", "FR", "AR"], from: "Project channel", role: "Carrier-claims assistant, Japan", subj: "Two views on the build", 
+  body: [["Marcus Oyelaran", "A managed knowledge base with a guardrail would cover about 80% of the need in two weeks."],
+         ["Sofia Lindgren, Engineering manager", "We should build a proper platform. Other regions are going to want this."],
+         ["Marcus Oyelaran", "Which regions? Nobody has asked us."],
+         ["Sofia Lindgren", "They will. You decide, you are the program manager."]],
+  q: "Rate the effectiveness of each response.",
+  opts: [["Go for the two-week version for Japan, and write down now which usage and which requests would justify a platform", 5], ["Let Marcus start on Japan while you ask two other regions this week whether they have the same need", 4], ["Back the platform, because building once for all regions costs less than rebuilding later, and Sofia has seen more of these projects than Marcus", 2], ["Send both opinions to your manager and ask her to choose between the two engineers", 1]],
+  why: "La version managée sert le client japonais vite, et des critères écrits transforment l'intuition de Sofia en décision vérifiable (Are Right, A Lot ; Invent and Simplify). Interroger deux régions est bon mais ne dit pas ce qui déclencherait l'investissement. Faire remonter sans recommandation, c'est renoncer à son rôle." },
+
+/* ---------- T2 : wrong denominator ---------- */
+{ id: "T2a", lp: ["DD", "HS", "ET"], from: "Aiko Tanaka", role: "Program analyst, WAVE", subj: "98% accuracy, can we expand?",
+  body: "The dashboard for the procedures assistant shows 98% correct answers. The operations team wants to open it to six more sites on Monday. Here is the detail behind the figure.",
+  table: { head: ["Step (last 30 days)", "Count"], rows: [["Questions asked", "5,000"], ["Blocked by the guardrail", "600"], ["Assistant replied \"I don't know\"", "900"], ["Questions answered", "3,500"], ["Answers reviewed by an expert", "200"], ["Reviewed answers judged correct", "196"]] },
+  q: "What is the best decision?",
+  opts: [["Hold: 98% covers only 200 reviewed answers, and 30% of questions got none. Check the sample and fix coverage first", 1], ["Expand on Monday: 98% is well above any reasonable threshold, and the additional sites will provide more data", 0], ["Stop the assistant: only 196 of 5,000 questions are known to be answered correctly, which is less than 4%", 0], ["Retrain the model: roughly 69% of all questions get a correct answer, so the accuracy of its answers is too low", 0.3]],
+  why: "98 % = 196 / 200 réponses relues, pas 196 / 5 000 questions. Le vrai sujet est la couverture : (600 + 900) / 5 000 = 30 % sans réponse. L'estimation de 69 % est un calcul sensé, mais elle mesure l'utilité et non la justesse : réentraîner soignerait le mauvais problème (Dive Deep, Highest Standards)." },
+{ id: "T2b", lp: ["DD", "AR"], from: "Ben Whitlock", role: "Finance partner", subj: "Which site is our adoption reference?",
+  body: "I would like to use the site with the best adoption as the model for the rollout. The dashboard defines adoption as weekly active users divided by registered users, so Turin wins with 90%. Do you agree?",
+  table: { head: ["Site", "Eligible staff", "Registered", "Weekly active", "Dashboard adoption"], rows: [["Turin", "400", "50", "45", "90%"], ["Dortmund", "320", "240", "168", "70%"], ["Madrid", "500", "300", "180", "60%"]] },
+  q: "Which site should be the reference?",
+  opts: [["Dortmund", 1], ["Turin, because users who register there keep using the tool", 0], ["Madrid, because it has the highest number of weekly active users", 0.2], ["None, because the sites differ too much in size to be compared", 0]],
+  why: "Le bon dénominateur est le personnel éligible : Dortmund 168 / 320 = 52,5 %, Madrid 36 %, Turin 45 / 400 = 11 %. Turin retient bien ses rares inscrits, mais presque personne ne s'inscrit. Une définition commode d'indicateur peut inverser la conclusion (Dive Deep ; Are Right, A Lot)." },
+{ id: "T2c", lp: ["DD", "AR", "CO"], from: "Tomasz Zielinski", role: "Site lead, Wrocław", subj: "The agent makes more errors than my team",
+  body: "Last month the exceptions agent made 40 errors and my team made 14. Some of my supervisors want to switch it off. Others say the agent has the better error rate and should take everything.",
+  table: { head: ["", "Simple cases", "Errors", "Complex cases", "Errors"], rows: [["Agent", "900", "18", "100", "22"], ["Team", "50", "1", "150", "13"]] },
+  q: "What do you recommend?",
+  opts: [["Keep the agent on simple cases and send complex cases to the team", 1], ["Switch the agent off, since it makes almost three times as many errors", 0], ["Give all cases to the agent, since its overall error rate is 4% against 7%", 0], ["Change nothing until both have handled the same number of cases", 0.3]],
+  why: "Cas simples : 2 % d'erreurs des deux côtés. Cas complexes : 22 % pour l'agent contre 8,7 % pour l'équipe. Le total (4 % contre 7 %) flatte l'agent parce qu'il traite surtout du simple. Il faut segmenter avant de conclure (Dive Deep), et protéger les cas où l'erreur coûte au client." },
+
+/* ---------- R2 : subject expert building an agent ---------- */
+{ id: "R2a", lp: ["HD", "ET", "HS"], from: "Kasia Nowak", role: "Returns specialist, Poznań", subj: "I built an agent!",
+  body: [["Kasia Nowak", "Hi! I built my own agent in the sandbox. It sorts return reasons and it saves me an hour a day."],
+         ["Kasia Nowak", "It uses the return-reason export I pull every morning."],
+         ["Kasia Nowak", "Can I share it with my 40 colleagues today?"]],
+  q: "Rate the effectiveness of each response.",
+  opts: [["Go through it with her for an hour (data used, users, answer checks) and agree conditions for a small first group", 5], ["Send her the builder guidelines and the data checklist, and offer a slot on Thursday if she gets stuck", 3], ["Thank her for the initiative, ask her to stop using it, and explain that WAVE is the team that builds agents", 2], ["Let her share it today, since the sandbox is internal and feedback from colleagues will reveal any problems", 1]],
+  why: "On ne sait pas ce que contient l'export : il faut le vérifier avant 40 utilisateurs, sans casser l'élan de Kasia (Earn Trust, Hire and Develop). Les guides seuls la laissent porter le risque. L'arrêt pur protège mais décourage l'expertise métier ; le partage immédiat peut exposer des données clients." },
+{ id: "R2b", lp: ["ET", "CO", "LC"], from: "Omar Haddad", role: "Dock planner, 15 years of experience", subj: "I will build my own version",
+  body: "No offence, but the MVP does not understand dock scheduling. When a truck needs two doors, it books them at different times. I know this work, so I would rather build my own agent than sit in your workshops.\n\nOmar",
+  brief: "Marcus checked: Omar is right about double-door bookings. They are about 8% of all bookings.",
+  q: "Rate the effectiveness of each response.",
+  opts: [["Tell him he is right, look at the failing cases with him, and ask him to own the test set the MVP has to pass", 5], ["Give him a managed template with read-only data to prototype this rule, with a weekly check-in with the MVP team", 4], ["Let him build his version alone and compare both tools in a month", 2], ["Assure him that double-door bookings are in the backlog, invite him to the next workshop, and show him the other features planned for the quarter", 2]],
+  why: "Omar a raison sur les faits : le reconnaître et lui confier le jeu de tests met son expertise au cœur du produit (Earn Trust, Learn and Be Curious). Le prototype encadré est une bonne variante. Deux outils en parallèle doublent l'effort, et renvoyer au backlog ne répond pas à un expert qui décroche." },
+{ id: "R2c", lp: ["HS", "HD", "BA"], from: "Ingrid Solberg", role: "Safety trainer", subj: "46 out of 50, launching Monday",
+  body: "My safety-procedures agent answered 46 of my 50 test questions correctly. That is 92%! Of the four misses, two are about the machine lockout procedure. I plan to open it to floor staff on Monday.\n\nIngrid",
+  q: "Rate the effectiveness of each response.",
+  opts: [["Review the four misses with her, launch only the topics that pass, and send lockout questions to a person", 5], ["Ask her to write 100 more test questions before you discuss any launch date", 3], ["Take the project over from her, since safety content is too sensitive for a non-engineer", 2], ["Launch on Monday with a notice saying that answers may contain mistakes, and correct the four wrong answers as soon as staff report a problem", 1]],
+  why: "92 % ne dit rien de la gravité : une erreur sur la consignation des machines peut blesser. On réduit le périmètre et on route le reste vers un humain, avec Ingrid aux commandes (Highest Standards, Hire and Develop). Plus de tests est utile mais retarde sans traiter les échecs connus ; un avertissement ne protège personne." },
+
+/* ---------- E1 : email, hard situation ---------- */
+{ id: "E1a", lp: ["ET", "CO", "DR"], from: "Your notes", role: "Inbound Delay Assistant, Wrocław", subj: "Launch at risk",
+  body: "Tomasz Zielinski, site lead in Wrocław, expects the full assistant on 12 May. He has announced the date to his supervisors.\n\n• The feed for three of the five docks is late. It is now due on 20 May.\n• The full version can go live on 26 May.\n• A version covering docks 1 and 2 can go live on 12 May as planned.\n• You recommend starting with docks 1 and 2.\n• Marcus needs a decision by 6 May.",
+  q: "Write a short email to Tomasz (about 80 to 150 words).",
+  points: [["La nouvelle date de la version complète (26 mai)", /26(th)?\s*(of\s*)?may|may\s*26/i], ["L'option réduite le 12 mai (quais 1 et 2)", /docks?\s*1\s*(and|&|\+)\s*(dock\s*)?2|two\s*(of\s*the\s*(five\s*)?)?docks|first two docks/i], ["La cause, en une phrase (flux de données en retard)", /feed|data[^.]{0,40}(late|delay)/i], ["Votre recommandation", /recommend|suggest|propose|my advice|i would start/i], ["La décision attendue avant le 6 mai", /6(th)?\s*(of\s*)?may|may\s*6/i]],
+  lead: /delay|late|26|two weeks|not (be )?(ready|available)|on time|docks/i, cust: /supervisor|your (team|site|people|docks)|wroc/i,
+  red: [["Promesse que les faits ne permettent pas (tout le 12 mai)", /\b(full|complete|all five)\b[^.]{0,50}(on|by) 12 may/i], ["Cause rejetée sur une autre équipe", /their fault|because of (their|the carrier team'?s?) (mistake|failure)|blame/i]],
+  model: "Subject: Inbound assistant: docks 1 and 2 on 12 May, all docks on 26 May\n\nHi Tomasz,\n\nThe full assistant will not be ready on 12 May. The data feed for three docks is late, and the complete version can go live on 26 May.\n\nYou have two options:\n• Start with docks 1 and 2 on 12 May, then add the others on 26 May.\n• Launch all five docks together on 26 May.\n\nI recommend the first one. Your supervisors keep the date you announced, and their feedback will improve the full version.\n\nCould you tell me by 6 May which option you prefer? I am sorry for the change, and I can join your supervisor meeting to explain it. I will send you a feed update on 20 May.\n\nBest regards,\nDaouda",
+  why: "La mauvaise nouvelle va dans la première phrase, suivie d'options et d'une recommandation : Tomasz peut décider en une lecture (Earn Trust). Il a engagé sa parole devant ses superviseurs, l'e-mail doit donc l'aider à la tenir (Customer Obsession). La demande datée du 6 mai débloque l'équipe (Deliver Results)." },
+{ id: "E1b", lp: ["CO", "BA", "ET"], from: "Paolo Greco", role: "Site lead, Naples", subj: "URGENT: agent needed by Friday",
+  body: "I NEED the delay agent by Friday. My team gets the inbound report three hours late every morning and we are staffing blind. Peak starts next week. If WAVE cannot help I will take it to the director.\n\nPaolo",
+  brief: "Your facts: an agent takes at least five weeks. Marcus can automate the inbound report by Friday, so that it arrives at 06:00. You are free on Monday at 10:00 for a scoping call.",
+  q: "Write a short reply to Paolo (about 80 to 150 words).",
+  points: [["Le rapport automatisé pour vendredi", /report[^.]{0,120}friday|friday[^.]{0,120}report/is], ["L'heure d'arrivée (06:00)", /0?6[:.]00|6\s*(am|a\.m\.|o'?clock)/i], ["Pas d'agent vendredi, dit clairement", /(not|n't|cannot|unable|no)\b[^.]{0,70}(agent|friday)|agent[^.]{0,70}(not|n't|cannot|five weeks)/i], ["Le délai réaliste (cinq semaines)", /(five|5)\s*(to\s*\w+\s*)?weeks/i], ["L'appel de cadrage lundi à 10:00", /monday/i]],
+  lead: /friday|report|6[:.]?00|today/i, cust: /staff|your (team|site|shift)|peak|plan/i,
+  red: [["Promesse de livrer l'agent vendredi", /(deliver|have|build|provide)[^.]{0,30}\bagent\b[^.]{0,20}(by|on|this) friday/i], ["Ton défensif", /as you should know|calm down|not my (problem|responsib)|your tone|threat/i]],
+  model: "Subject: Naples inbound report at 06:00 from Friday\n\nHi Paolo,\n\nFrom Friday, your team will receive the inbound report at 06:00, automatically. You will then be able to plan staffing before the shift starts.\n\nI cannot deliver an agent by Friday. A reliable one takes at least five weeks, and I do not want you to depend on an untested tool during peak.\n\nMarcus is setting up the report now. Could you send me today the names of the people who should receive it?\n\nAre you available on Monday at 10:00? We can check how the report is working and decide whether you still need an agent.\n\nI understand the pressure before peak. Please call me if anything blocks you before Friday.\n\nBest regards,\nDaouda",
+  why: "Paolo demande un agent, mais son besoin est d'avoir le rapport à temps : on répond au besoin d'abord (Customer Obsession). Le non est net et expliqué, sans réagir au ton (Earn Trust). La solution provisoire de vendredi et le point de lundi montrent l'action (Bias for Action)." },
+{ id: "E1c", lp: ["ET", "OW", "CO"], from: "Incident notes", role: "Transport assistant", subj: "Wrong cut-off times",
+  body: "On 3 and 4 June, the transport assistant gave the wrong cut-off time for dangerous goods: 18:00 instead of 16:00. About 60 station staff used it on those days.\n\n• Cause: an outdated document in the knowledge base. WAVE did not check it.\n• The document was replaced on 5 June and the answers were tested again.\n• Bookings made between 16:00 and 18:00 on those two days need to be checked.\n• You will share the prevention plan on 12 June.",
+  q: "Write a short email to the station managers (about 80 to 150 words).",
+  points: [["L'erreur : 18:00 au lieu de 16:00", /(?=[\s\S]*(18[:.]00|6\s*pm))(?=[\s\S]*(16[:.]00|4\s*pm))/i], ["Les dates concernées (3 et 4 juin)", /3\s*(and|&|-|to)\s*4\s*june|june\s*3/i], ["L'action demandée : vérifier les réservations", /(check|review|verify)[^.]{0,80}booking|booking[^.]{0,80}(check|review|verif)/i], ["La correction faite le 5 juin", /5(th)?\s*(of\s*)?june|june\s*5|(corrected|fixed|replaced)/i], ["Le plan de prévention le 12 juin", /12(th)?\s*(of\s*)?june|june\s*12/i]],
+  lead: /wrong|incorrect|error|mistake|check/i, cust: /your (station|team|staff|booking)|station/i,
+  red: [["Problème minimisé", /minor (issue|error|problem)|small glitch|no (real )?impact|nothing to worry/i], ["Faute reportée sur les utilisateurs", /(staff|users|you) should have (checked|known|noticed)/i]],
+  model: "Subject: Action needed: check dangerous-goods bookings from 3 and 4 June\n\nHello,\n\nOn 3 and 4 June, the transport assistant gave your staff a wrong cut-off time for dangerous goods: 18:00 instead of 16:00.\n\nWhat we need from you: please check all dangerous-goods bookings made between 16:00 and 18:00 on those two days, and tell me by the end of tomorrow if any were affected.\n\nThe error is ours. We left an outdated document in the knowledge base. We replaced it on 5 June and tested the answers again, so the assistant now gives the right time.\n\nI will send you our prevention plan on 12 June. If you find an affected booking, call me directly and I will help you resolve it.\n\nI am sorry for the extra work this creates for your station.\n\nBest regards,\nDaouda",
+  why: "Des marchandises dangereuses peuvent être parties hors délai : l'action demandée doit passer avant l'explication (Customer Obsession). On assume l'erreur sans la minimiser (Earn Trust), et on s'engage sur la prévention avec une date (Ownership)." },
+
+/* ---------- K2 : data security risk ---------- */
+{ id: "K2a", lp: ["ET", "BA", "SR"], from: "Jonas Meyer", role: "Program coordinator", subj: "I may have made a mistake",
+  body: [["Jonas Meyer", "Can I tell you something? Yesterday I pasted a file into a public AI website to clean it up."],
+         ["Jonas Meyer", "I have just realised it had customer addresses in it. About 2,000 rows."],
+         ["Jonas Meyer", "I feel terrible. What should I do?"]],
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Report it with Jonas through the security incident channel now, with the facts you have, and thank him for speaking up", "Ask Jonas to delete the conversation on the website first, then report the incident together by the end of the day", "Remind the whole team at the weekly meeting that customer data must never go into public tools, without naming anyone", "Agree with Jonas to keep it between you, since it was an honest mistake, he feels terrible about it and he will not do it again"],
+  why: "Seule l'équipe sécurité peut évaluer et contenir l'incident : on signale tout de suite, avec des faits partiels (Bias for Action). Supprimer d'abord fait perdre du temps et peut effacer des traces. Le rappel général ne traite pas l'incident ; le cacher trahit les clients concernés (Earn Trust, Broad Responsibility)." },
+{ id: "K2b", lp: ["HS", "ET", "DR"], from: "Marcus Oyelaran", role: "Solutions engineer, WAVE", subj: "Employee IDs in the test environment",
+  body: "I noticed something today. The labour-planning pilot is running on production data, and the test environment contains real employee IDs and absence codes. Twelve people have access. The pilot ends on Friday and the sponsor is counting on the results.\n\nMarcus",
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Pause the pilot, tell the security partner and the sponsor today, and restart on pseudonymised data with a new date", "Cut access to two engineers today, keep the pilot running, and ask the security partner for a decision by tomorrow", "Let the pilot finish on Friday, as the sponsor is counting on it, then delete the data and record what happened in the project file", "Carry on as planned, since the data stays on the internal network and all twelve people are employees"],
+  why: "Des codes d'absence liés à des personnes sont des données sensibles : on arrête l'exposition et on prévient, même si la date bouge (Highest Standards, Earn Trust). Réduire l'accès contient une partie du risque en attendant une décision rapide. Finir puis documenter place le résultat avant les personnes ; « c'est interne » n'est pas un contrôle." },
+{ id: "K2c", lp: ["CO", "IS", "ET"], from: "Rachel Stone", role: "Integration partner (external)", subj: "Logs needed tonight",
+  body: "Hello,\n\nWe can reproduce neither the timeout nor the wrong status on our side. Please send us the full conversation logs from this week by tonight, otherwise we cannot guarantee the fix for Thursday.\n\nRachel",
+  brief: "The logs contain drivers' names and phone numbers.",
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Send a synthetic example that triggers the error now, and ask the security partner which log extract may be shared", "Offer a call tomorrow morning, where Marcus reproduces the error live in the test environment for her team", "Ask Marcus to remove names and phone numbers by hand and send the edited log file to her tonight", "Send the logs tonight to protect Thursday's fix, and remind Rachel that her company has signed a confidentiality agreement"],
+  why: "L'exemple synthétique débloque le partenaire ce soir sans donnée personnelle, et la bonne voie est ouverte en parallèle (Invent and Simplify). L'appel est sûr mais fait perdre une nuit. Le masquage manuel laisse passer des oublis, sans validation. Un accord de confidentialité n'autorise pas à transmettre des données inutiles (Earn Trust)." },
+
+/* ---------- T3 : correlation vs cause ---------- */
+{ id: "T3a", lp: ["DD", "AR", "ET"], from: "Ben Whitlock", role: "Finance partner", subj: "14 units per hour: can I put this in the business case?",
+  body: "Sites that use the picking assistant process 118 units per hour. The others process 104. I would like to put a gain of 14 units per hour in the investment case that goes to the director tomorrow.",
+  table: { head: ["Units per hour", "Before launch", "After launch"], rows: [["8 sites with the assistant", "117", "118"], ["8 sites without it", "103", "104"]] },
+  q: "What do you tell Ben?",
+  opts: [["Leave the gain out: the gap existed before launch and both groups rose by 1. Plan a test on matched sites", 1], ["Use 14 units per hour: it is the measured difference between two groups of the same size", 0], ["Use 1 unit per hour: it is a small gain, but it is the one measured at the sites with the assistant", 0.2], ["Recommend stopping the assistant: the data proves that it has no effect on productivity", 0.2]],
+  why: "L'écart de 14 existait déjà avant (117 contre 103) : les sites équipés étaient les plus performants. Les deux groupes gagnent +1, donc rien n'est attribuable à l'outil. Mais « pas d'effet visible » ne prouve pas « aucun effet » : il faut un test sur des sites comparables (Dive Deep, Earn Trust)." },
+{ id: "T3b", lp: ["DD", "ET", "HB"], from: "Henrik Dahl", role: "Director, Last Mile EU", subj: "Late deliveries down by a third!",
+  body: "Fantastic news. Late deliveries fell from 6.1% to 4.0% at the stations that got the route agent in week 10. I am announcing it to all countries this afternoon. Can you confirm the number?",
+  table: { head: ["", "Late, weeks 8-9", "Late, weeks 10-11", "Parcels per driver, 8-9", "Parcels per driver, 10-11"], rows: [["Stations with the agent", "6.1%", "4.0%", "182", "141"], ["Stations without it", "6.3%", "4.3%", "181", "140"]] },
+  q: "What is the best answer?",
+  opts: [["Advise him not to credit the agent yet: stations without it improved almost as much as volume fell", 1], ["Confirm it: the drop is real, and it started in the week the agent was launched", 0], ["Confirm it, but credit the agent with 0.3 points, the gap between the two groups in weeks 10-11", 0.2], ["Ask him to wait, because two weeks are too short to measure any late-delivery rate", 0.2]],
+  why: "Baisse de 2,1 points avec l'agent, 2,0 sans : la chute du volume par chauffeur (182 à 141) explique l'essentiel. L'écart de 0,3 point ignore les 0,2 point d'avance au départ. Le dire à un directeur enthousiaste avant son annonce protège sa crédibilité (Have Backbone, Earn Trust)." },
+{ id: "T3c", lp: ["DD", "AR", "HD"], from: "Aiko Tanaka", role: "Program analyst, WAVE", subj: "Make prompt training mandatory?",
+  body: "Staff who took our voluntary prompt training make 4.8 errors per 1,000 entries, against 7.7 for the others. The operations lead wants to make the training mandatory to cut errors. I split the numbers by experience.",
+  table: { head: ["Experience", "Trained: people", "Trained: errors per 1,000", "Not trained: people", "Not trained: errors per 1,000"], rows: [["Under 1 year", "20", "9.0", "180", "9.2"], ["1 year or more", "130", "4.1", "70", "4.0"]] },
+  q: "What do you recommend?",
+  opts: [["Do not make it mandatory for this reason: the gap comes from experience. Focus support on new staff", 1], ["Make it mandatory: trained staff make almost 40% fewer errors than staff who are not trained", 0], ["Make it mandatory for new staff only, as they are the group that makes the most errors", 0.3], ["Cancel the training: it makes experienced staff slightly worse, from 4.0 to 4.1 errors", 0]],
+  why: "À expérience égale, formés et non formés font autant d'erreurs (9,0 contre 9,2 ; 4,1 contre 4,0). Les volontaires étaient surtout des anciens. Cibler les nouveaux est la bonne population, mais avec une formation qui ne change presque rien pour eux. Un écart de 0,1 ne justifie pas non plus l'annulation (Are Right, A Lot)." },
+
+/* ---------- R3 : external client asks for a demo ---------- */
+{ id: "R3a", lp: ["CO", "ET", "BA"], from: "Daniel Okafor", role: "Account manager, cloud sales", subj: "Can you demo to my customer on Tuesday?",
+  body: "Hi,\n\nMy customer, a large European grocery retailer, heard about your picking assistant and would love a 45-minute demo next Tuesday. It would really help me. It works already, right?\n\nDaniel",
+  brief: "The assistant is an internal MVP. It shows live data from two sites.",
+  q: "Rate the effectiveness of each response.",
+  opts: [["Ask what the retailer needs to decide, and offer a demo on synthetic data once legal and security confirm what can be shown", 5], ["Offer a 30-minute call on Tuesday about approach and lessons learned, using only material already approved for external use", 4], ["Decline politely, since WAVE serves internal teams, and point him to the public pages of the cloud service, where his customer can find demos and case studies", 2], ["Accept Tuesday and present the live tool yourself, avoiding the screens that display site names", 1]],
+  why: "Comprendre la décision du client puis montrer une version sans données internes, validée, sert tout le monde (Customer Obsession, Earn Trust). L'appel sur contenu approuvé est rapide et sûr, mais répond moins au besoin. Le refus sec ferme une porte ; la démo en direct expose des données de site à un tiers." },
+{ id: "R3b", lp: ["ET", "CO", "OW"], from: "Lena Vogt", role: "Logistics director, external carrier (in person)", subj: "Question at a customer event",
+  body: "You have just finished a short talk at a customer event. Lena Vogt comes up to you.\n\n\"Impressive. How much has it saved at your sites? And could my team try it next week?\"",
+  brief: "Results so far come from one site. They have not been validated and are not approved for external use. Daniel Okafor, her account manager, is in the room.",
+  q: "Rate the effectiveness of each response.",
+  opts: [["Say the results are early and cannot be shared yet, ask about her use case, and promise an answer by Friday on what can be shown", 5], ["Introduce her to Daniel and summarise her need for him, so that the request follows the right channel", 4], ["Say that you are not allowed to discuss results, and move on to the next visitor", 2], ["Give the figure from the site, 18%, make it clear that it is preliminary, and offer to send her the validated results when they are ready", 1]],
+  why: "Être franc sur ce qu'on ne peut pas dire, s'intéresser à son besoin et s'engager sur une date crée la confiance (Earn Trust, Ownership). Passer le relais proprement est bien, mais vous vous engagez moins. Un chiffre « préliminaire » non validé circulera sans sa réserve." },
+{ id: "R3c", lp: ["ET", "HS", "HB"], from: "Priya Raman", role: "Senior Manager, WAVE", subj: "Fwd: client demo on Thursday",
+  body: "See below: the VP has promised a client a live demo on Thursday, in three days. The material has been cleared for external use. Can you own this?\n\nPriya",
+  brief: "In this week's tests, the live flow failed in about one run out of five.",
+  q: "Rate the effectiveness of each response.",
+  opts: [["Tell the VP's office today about the failure rate, and propose a recorded walkthrough followed by a live Q&A", 5], ["Ask Marcus to fix it in two days, with a go/no-go check on Wednesday and a recording ready as a fallback", 4], ["Ask the VP's office to postpone the demo by two weeks so that the flow can be stabilised", 3], ["Rehearse until the flow looks stable, go live on Thursday as the VP promised, and mention the failure rate to Priya afterwards", 1]],
+  why: "Un échec sur cinq devant un client se dit aujourd'hui, avec une solution qui garde le rendez-vous (Have Backbone, Earn Trust). Le correctif avec go/no-go est solide mais laisse le VP dans l'ignorance. Reporter protège la qualité au prix de l'engagement ; cacher le risque prive votre hiérarchie d'un choix." },
+
+/* ---------- K3 : handover to operations ---------- */
+{ id: "K3a", lp: ["OW", "ET", "HD"], from: "Fatima Benali", role: "Operations support lead", subj: "We are not taking this over",
+  body: "Your plan says my team runs the dock assistant from the 15th, in ten days. We were never consulted. There is no runbook, and nobody here can read these alerts. We cannot accept it like this.\n\nFatima",
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Meet Fatima to list what her team needs, write the runbook together, and agree exit criteria and two weeks of shared support", "Write the runbook with Marcus this week, present it to Fatima, and keep the 15th with a named contact for questions", "Extend WAVE's support with no end date, so that the site is not at risk while Fatima's team gets organised and builds up its skills at its own pace", "Complete the handover on the 15th as planned, and send Fatima the link to the technical documentation"],
+  why: "Fatima a raison : un handover se construit avec l'équipe qui héritera des alertes de nuit (Ownership, Earn Trust). Le runbook fait sans elle règle le document, pas l'adhésion. Un support sans fin protège le site mais bloque WAVE et n'apprend rien à l'équipe. Transférer quand même abandonne le client." },
+{ id: "K3b", lp: ["OW", "DD", "CO"], from: "Aiko Tanaka", role: "Program analyst, WAVE", subj: "Usage is falling since the handover",
+  body: "We handed the returns assistant over to operations five weeks ago. Weekly users went from 140 to 35. Operations has not reported any incident. Should we do something?",
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Call five former users and the operations owner this week, and check answer quality in the logs", "Ask the operations owner for an analysis, and plan a joint review in two weeks", "Send the 105 users who stopped a reminder with a link to the training video", "Take note of it: the handover is signed, so adoption is now a matter for operations"],
+  why: "Aucun incident signalé ne veut pas dire que tout va bien : on parle aux utilisateurs perdus et on lit les logs (Dive Deep, Customer Obsession). Déléguer l'analyse responsabilise ops mais coûte deux semaines. Un rappel suppose que le problème est l'oubli. « C'est signé » est l'exact contraire d'Ownership." },
+{ id: "K3c", lp: ["FR", "OW", "DR"], from: "Fatima Benali", role: "Operations support lead", subj: "Who pays for this?",
+  body: "We are ready to run the assistant from next month. One question though: it costs €2,300 a month in cloud services and nobody has told me whose budget that is. It is not in mine.\n\nFatima",
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Put cost, measured benefit and ways to cut the bill on one page, and agree an owner with Fatima and finance before the transfer", "Send finance the cost figures and the list of teams involved, and ask them to decide who should pay", "Keep paying from WAVE's budget for one more quarter, and come back to the question after that", "Transfer the tool as planned; the invoice will appear in the operations cost centre and the question will settle itself"],
+  why: "Le coût fait partie du handover : on le met face au bénéfice, on cherche à le réduire et on nomme un responsable avant la bascule (Ownership, Frugality). Finance peut arbitrer, mais sans analyse la décision sera pauvre. Payer un trimestre de plus reporte le sujet ; laisser découvrir la facture casse la confiance." },
+
+/* ---------- T4 : cloud costs ---------- */
+{ id: "T4a", lp: ["FR", "DD", "CO"], from: "Ben Whitlock", role: "Finance partner", subj: "Please pick the cheapest setup",
+  body: "The support assistant will receive 60,000 requests a month. Marcus tested three setups. When the assistant does not resolve a request, a person does, and that costs €1.50. Which setup do we choose?",
+  table: { head: ["Setup", "Fixed cloud cost / month", "Cloud cost per request", "Requests resolved"], rows: [["A. Large model", "€400", "€0.050", "90%"], ["B. Small model", "€400", "€0.012", "60%"], ["C. Small model first, then large", "€900", "€0.018", "84%"]] },
+  q: "Which setup has the lowest total cost?",
+  opts: [["Setup A", 1], ["Setup B, because its cloud bill is about one third of setup A's", 0], ["Setup C, because it combines a low cost per request with a good resolution rate", 0.2], ["None: at €3,400 a month, even the best setup costs more than it brings", 0]],
+  why: "Coût total : A = 400 + 3 000 + 6 000 × 1,50 € = 12 400 € ; C = 900 + 1 080 + 14 400 = 16 380 € ; B = 400 + 720 + 36 000 = 37 120 €. La facture cloud la plus basse est la solution la plus chère. Frugality porte sur le coût complet, y compris le temps des équipes." },
+{ id: "T4b", lp: ["DD", "FR", "OW"], from: "Priya Raman", role: "Senior Manager, WAVE", subj: "Cloud bill almost doubled",
+  body: "Our cloud bill went from €1,300 to €2,500 in two months. Finance suggests limiting the number of requests per user. What do you think?",
+  table: { head: ["", "April", "May", "June"], rows: [["Production: requests", "20,000", "32,000", "40,000"], ["Production: cost", "€1,000", "€1,440", "€1,600"], ["Test environment: requests", "1,000", "1,000", "1,000"], ["Test environment: cost", "€300", "€500", "€900"], ["Total", "€1,300", "€1,940", "€2,500"]] },
+  q: "What is the best first action?",
+  opts: [["Leave production alone and investigate the test environment", 1], ["Limit requests per user, as production is the largest item on the bill", 0], ["Move production to a smaller model, as its cost rose by 60% in two months", 0.2], ["Do nothing, as the cost follows the growth in usage", 0]],
+  why: "En production, le coût par requête baisse : 5,0 puis 4,5 puis 4,0 centimes. L'environnement de test triple à usage constant et pèse 600 € sur 1 200 € de hausse, soit la moitié. Limiter les utilisateurs punirait ce qui marche (Dive Deep, Frugality)." },
+{ id: "T4c", lp: ["FR", "DD", "DR"], from: "Ben Whitlock", role: "Finance partner", subj: "One MVP, €50,000",
+  body: "We have €50,000 for one build. The rule is simple: it must pay back its build cost in six months or less, after running costs. Which one passes?",
+  table: { head: ["MVP", "Build cost", "Gross saving / month", "Running cost / month"], rows: [["Yard check-in", "€40,000", "€12,000", "€7,000"], ["Label audit", "€24,000", "€7,000", "€1,000"], ["Pallet counter", "€12,000", "€3,500", "€2,000"], ["Slot optimiser", "€60,000", "€15,000", "€4,500"]] },
+  q: "Which MVP do you recommend?",
+  opts: [["Label audit", 1], ["Yard check-in, which has the highest gross saving within the budget", 0], ["Pallet counter, which has the lowest build cost and limits the risk", 0], ["Slot optimiser, which has the highest net saving each month", 0.2]],
+  why: "Retour sur gain net : Label audit 24 000 / 6 000 = 4 mois ; Yard check-in 40 000 / 5 000 = 8 mois ; Pallet counter 12 000 / 1 500 = 8 mois. Slot optimiser passe la règle (5,7 mois) mais dépasse le budget. Oublier le coût de fonctionnement fait gagner Yard check-in à tort (Dive Deep, Frugality)." },
+
+/* ---------- R4 : guardrails and sensitive data ---------- */
+{ id: "R4a", lp: ["ET", "BA", "SR"], from: "Marcus Oyelaran", role: "Solutions engineer, WAVE", subj: "The shift assistant is giving out health data",
+  body: [["Marcus Oyelaran", "I found a problem in the shift-planning assistant."],
+         ["Marcus Oyelaran", "If you ask \"who was off sick last week?\", it lists the names."],
+         ["Marcus Oyelaran", "The site manager says it is useful. 25 managers have access."]],
+  q: "Rate the effectiveness of each response.",
+  opts: [["Disable this type of question now, tell security and the site manager why, and test a guardrail before reopening it", 5], ["Check the logs to see who asked this and how often, then decide tomorrow whether to restrict it", 3], ["Add a line to the user guide asking managers not to put health-related questions to the assistant", 2], ["Plan the fix for the next sprint, since only managers with site access can use the tool", 1]],
+  why: "Des absences maladie nominatives sont des données de santé : on coupe d'abord, on explique, on corrige et on teste (Bias for Action, Broad Responsibility). Les logs mesurent l'exposition, mais elle continue pendant ce temps. Une consigne n'est pas un contrôle technique, et attendre un sprint revient à accepter la fuite." },
+{ id: "R4b", lp: ["CO", "HS", "IS"], from: "Aiko Tanaka", role: "Program analyst, WAVE", subj: "The guardrail blocks normal work",
+  body: "The guardrail blocks 22% of questions from the dangerous-goods team. I read a sample and nearly all of them are legitimate, such as \"Can lithium batteries travel with paint?\". Two people told me they now use a public AI tool instead.",
+  q: "Rate the effectiveness of each response.",
+  opts: [["Review the blocked sample with security, allow the approved topics, and rerun the harmful-prompt tests before release", 5], ["Give the team a contact who answers blocked questions within the hour while the rule is being corrected", 4], ["Keep the rule as it is, and remind the team that public AI tools are forbidden for work data", 2], ["Switch the guardrail off for this team until the new rule is ready", 1]],
+  why: "Un guardrail trop strict pousse vers des outils non contrôlés : on l'ajuste sur preuves et on revérifie la protection (Highest Standards, Customer Obsession). Le contact humain est un bon relais, mais ne corrige pas la cause seul. Le rappel des règles ignore le besoin ; tout couper retire aussi la protection utile." },
+{ id: "R4c", lp: ["HS", "BA", "HB"], from: "Carlos Medina", role: "Transport product lead", subj: "Let's skip the security test",
+  body: "The carrier agent is ready for Thursday. The adversarial test slot is only on Friday. The agent mostly reads shipment statuses, so the risk is low. Let's launch and test afterwards.\n\nCarlos",
+  brief: "The agent can also send emails to carriers without human approval.",
+  q: "Rate the effectiveness of each response.",
+  opts: [["Launch on Thursday in read-only mode, test on Friday, and enable email sending only if the test passes", 5], ["Move the launch to Monday, after the test, and tell the stakeholders today", 4], ["Ask Marcus to try a few tricky prompts on Wednesday, and count that as the test", 2], ["Launch everything on Thursday and test on Friday, since the agent mostly reads data and the team can correct any problem quickly", 1]],
+  why: "Le risque est dans l'envoi d'e-mails, pas dans la lecture : isoler cette fonction permet de tenir la date sans céder sur le test (Bias for Action et Highest Standards ensemble). Décaler est sûr mais retarde une partie sans risque. Quelques essais ne remplacent pas un test ; un e-mail envoyé ne se rattrape pas." },
+
+/* ---------- K4 : urgent site request / stakeholder conflict ---------- */
+{ id: "K4a", lp: ["CO", "BA", "DD"], from: "Stefan Bauer", role: "Site manager, Leipzig", subj: "AGENT NEEDED BY FRIDAY",
+  body: "PEAK STARTS MONDAY. My planners lose three hours every morning because the inbound file has to be cleaned by hand. I need one of your agents by Friday. I have copied the director.\n\nStefan",
+  brief: "Another MVP, promised to the Prague site, goes live next week. Marcus is working on it full time.",
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Call Stefan within the hour, look at the file with him, and offer a simple fix for Friday and a date to assess an agent", "Reply this morning with WAVE's intake process and realistic timelines, and offer him a call tomorrow", "Wait for Priya's instructions before replying, since the director has been copied on the message", "Promise the agent for Friday, move Marcus from the Prague MVP to Leipzig, and tell the Prague team that its launch will wait until after peak"],
+  why: "Le besoin est un fichier propre lundi, pas forcément un agent : un appel et une solution simple y répondent (Customer Obsession, Bias for Action). La réponse par processus est honnête mais lente. Attendre laisse Stefan sans réponse ; promettre l'impossible déçoit deux sites au lieu d'un." },
+{ id: "K4b", lp: ["DD", "ET", "HB"], from: "Project channel", role: "Rebooking assistant", subj: "UK and Germany disagree",
+  body: [["Grace Turner, Transport UK", "We need automatic rebooking. With our volume, nobody has time to approve each one."],
+         ["Dieter Krause, Transport Germany", "No way. Two wrong rebookings last month cost us a customer. Every one needs approval."],
+         ["Grace Turner, Transport UK", "Then we will be too slow to be useful."],
+         ["Marcus Oyelaran", "I need one rule by Wednesday to keep the date."]],
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Bring both together around the data on wrong rebookings, and propose approval by default, with automation below an agreed risk level", "Talk to each of them separately, then send a written recommendation to both for comments before Wednesday", "Build two separate versions, one for each country, so that both teams get exactly what they asked for", "Choose the UK rule because of its larger volume, and inform Dieter once the release is done"],
+  why: "Les deux ont raison sur une partie des cas : les données permettent de tracer un seuil de risque commun (Dive Deep, Earn Trust). Les échanges séparés marchent, mais chacun garde sa position plus longtemps. Deux versions doublent la maintenance d'un MVP. Mettre Dieter devant le fait accompli garantit un blocage." },
+{ id: "K4c", lp: ["HB", "ET", "DR"], from: "Priya Raman", role: "Senior Manager, WAVE", subj: "Launch country: decision at 16:30",
+  body: "The director and I are leaning towards Spain for the first launch, because the team there is very motivated. We will close the decision at 16:30 today. Join us.\n\nPriya",
+  brief: "You recommended Poland. You have data showing that the Spanish data feed failed on 3 of the last 10 days. Priya has not seen it.",
+  q: "Rank these responses from most effective to least effective.",
+  opts: ["Show the feed data in the meeting and recommend Poland; if Spain is confirmed, commit fully and plan for the feed risk", "Accept Spain without debate, and send Priya the feed data tonight as a risk to monitor", "Say nothing in the meeting, and tell Marcus afterwards that you think it is the wrong choice", "Accept Spain in the meeting, and quietly have the team prepare Poland in case Spain fails"],
+  why: "C'est « Have Backbone; Disagree and Commit » à la lettre : le désaccord, avec données, avant la décision ; l'engagement total après. Envoyer l'information le soir est utile, mais trop tard pour peser. Se plaindre à côté n'aide personne, et préparer un plan caché sabote la décision et la confiance." },
+
+/* ---------- E2 : email, framing a request ---------- */
+{ id: "E2a", lp: ["CO", "ET", "BA"], from: "Lena Vogt", role: "Logistics director, external carrier", subj: "Live demo next week?",
+  body: "Hello,\n\nI enjoyed your talk. My team would like to see the exceptions agent live next week, ideally with your real data, so that we can judge its quality. We want to decide this autumn whether to build something similar.\n\nLena Vogt",
+  brief: "Your facts: real site data cannot be shown externally. A 30-minute demo on synthetic data is possible on 18 September, once legal has approved it (answer expected on 11 September). Daniel Okafor is her account manager.",
+  q: "Write a short reply to Lena Vogt (about 80 to 150 words).",
+  points: [["Pas de données réelles, dit clairement", /(not|n't|cannot|unable)[^.]{0,80}(real|live|site|internal|actual)[^.]{0,20}data|(real|live|site|internal|actual)[^.]{0,30}data[^.]{0,60}(not|n't|cannot|confidential)/i], ["La démo sur données synthétiques", /synthetic|sample data|fictional data|simulated/i], ["La date du 18 septembre", /18(th)?\s*(of\s*)?sept|sept\w*\s*18/i], ["La validation juridique encore attendue", /legal|approv|11(th)?\s*(of\s*)?sept|sept\w*\s*11/i], ["Une question sur son besoin ou ses critères", /(what|which|how|could you|can you)[^.?]{0,140}\?/i]],
+  lead: /demo|show|18|yes|thank/i, cust: /your (team|decision|project|carrier|company|exceptions|criteria|need)|decide/i,
+  red: [["Donnée interne ou résultat non validé partagé", /\b\d+\s?%/], ["Démo présentée comme certaine alors que la validation est en attente", /(guarantee|definitely|for sure|100% confirmed)/i]],
+  model: "Subject: Exceptions agent: proposed demo on 18 September\n\nDear Ms Vogt,\n\nThank you for your interest. I can offer your team a 30-minute demo on 18 September, subject to approval from our legal team. I expect their answer on 11 September and will confirm with you that day.\n\nWe cannot show real site data outside the company. The demo will use synthetic data that reproduces typical exceptions, so you can still judge how the agent reasons and when it asks a person for help.\n\nTo make the session useful for your decision this autumn, could you send me the two or three types of exceptions that matter most to your team?\n\nI am copying Daniel Okafor, your account manager, who can help with next steps on your side.\n\nKind regards,\nDaouda",
+  why: "Lena doit décider cet automne : la démo est utile si elle porte sur ses cas à elle (Customer Obsession). La limite sur les données est dite simplement, avec une alternative, et la réserve juridique est annoncée (Earn Trust). La date et la question font avancer (Bias for Action)." },
+{ id: "E2b", lp: ["HD", "HS", "ET"], from: "Bruno Keller", role: "Inventory expert, Leipzig", subj: "My agent is ready for everyone",
+  body: "Hello,\n\nI built an agent that explains stock differences. It works very well for me and I plan to send the link to all 60 inventory colleagues tomorrow. Are you OK with that?\n\nBruno",
+  brief: "Your facts: the agent reads a file that may contain employee names; the data check takes two days. You suggest a first group of 5 colleagues from Thursday and a review of the results on the 20th. You are free tomorrow at 15:00 for 45 minutes.",
+  q: "Write a short reply to Bruno (about 80 to 150 words).",
+  points: [["Ne pas envoyer le lien aux 60 demain", /(hold|wait|not|before|pause|n't)[^.]{0,90}(60|link|everyone|all|send|share)/i], ["La raison : noms d'employés possibles dans le fichier", /employee|names|personal/i], ["Le premier groupe de 5 à partir de jeudi", /(five|5)\b[^.]{0,60}(colleague|people|user|person)|group of (five|5)/i], ["Le bilan le 20", /\b20(th)?\b/i], ["Le rendez-vous demain à 15:00", /15[:.]00|3\s*pm|tomorrow at/i]],
+  lead: /hold|wait|before|group|great|thank|five|5/i, cust: /colleague|your (team|agent|expert|work|colleagues)|useful|save/i,
+  red: [["Feu vert donné sans contrôle", /(yes|ok|sure|fine)[^.]{0,30}(go ahead|send it to (all|everyone))/i], ["Initiative découragée", /not allowed to build|only wave (can|may|builds)|should not have built/i]],
+  model: "Subject: Your stock agent: start with 5 colleagues on Thursday\n\nHi Bruno,\n\nThank you for building this. Explaining stock differences is a real need, and your expertise shows. Please hold the link for now: I suggest starting with five colleagues on Thursday instead of all 60 tomorrow.\n\nThe reason is the file your agent reads. It may contain employee names, and our data check takes two days. A small group will also show us which answers need work before everyone relies on them.\n\nAre you free tomorrow at 15:00 for 45 minutes? We can start the data check and choose the five testers together.\n\nWe would then review the results on the 20th and decide how to open it to the other colleagues.\n\nBest regards,\nDaouda",
+  why: "On freine l'envoi sans freiner Bruno : merci sincère, raison concrète, chemin court vers les 60 collègues (Hire and Develop, Earn Trust). Le contrôle des données et le petit groupe protègent la qualité (Highest Standards). Le rendez-vous de demain évite que le « pas encore » sonne comme un « non »." },
+{ id: "E2c", lp: ["OW", "ET", "DR"], from: "Your notes", role: "Dock assistant handover", subj: "Handover to operations",
+  body: "You need to announce the handover of the dock assistant to Fatima Benali, operations support lead.\n\n• Proposed handover date: 3 November.\n• The runbook is ready. She has not read it yet.\n• WAVE will share support for two weeks, until 17 November.\n• Running cost: €2,300 a month. Finance has agreed that operations will carry it.\n• You need the name of an owner in her team by 24 October.",
+  q: "Write a short email to Fatima (about 80 to 150 words).",
+  points: [["La date proposée (3 novembre)", /3(rd)?\s*(of\s*)?nov|nov\w*\s*3\b/i], ["Le runbook à relire", /runbook/i], ["Le support partagé de deux semaines", /two weeks|2 weeks|17(th)?\s*(of\s*)?nov|nov\w*\s*17/i], ["Le coût de 2 300 € par mois, sans le cacher", /2[,.\s]?300/], ["Le nom d'un responsable avant le 24 octobre", /24(th)?\s*(of\s*)?oct|oct\w*\s*24/i]],
+  lead: /handover|hand over|3 nov|transfer|november|take over|run/i, cust: /your team|your (people|feedback|questions|side)|shift|site/i,
+  red: [["Décision imposée sans place pour ses remarques", /(no longer our (problem|responsib)|final decision|not negotiable|you must take)/i], ["Support sans limite promis", /(unlimited|permanent|always be there|as long as you need)/i]],
+  model: "Subject: Dock assistant: handover proposed for 3 November\n\nHi Fatima,\n\nI would like to hand the dock assistant over to your team on 3 November, if you agree that you are ready by then.\n\nWhat you will get:\n• A runbook, attached. Please tell me what is missing for your team.\n• Shared support from WAVE for two weeks, until 17 November.\n\nWhat to know: the assistant costs €2,300 a month to run. Finance has agreed that operations will carry this cost.\n\nCould you send me the name of an owner in your team by 24 October? I will then walk them through the runbook and the alerts.\n\nIf the date does not work for you, let me know and we will adjust the plan together.\n\nBest regards,\nDaouda",
+  why: "Fatima doit savoir ce qu'elle reçoit, ce que cela coûte et ce qu'on attend d'elle : cacher les 2 300 € se paierait plus tard (Earn Trust). Deux semaines de support partagé montrent qu'on ne se débarrasse pas de l'outil (Ownership). Le nom avant le 24 octobre rend la date crédible (Deliver Results)." }
+];
+
+// Leadership Principles + Work Style bank.
+// Each theme opposes pole p and pole q. Every pair rewords the same opposition: [statement p, statement q].
+// kind "trap": p is the stronger signal, q is a conditional or comfortable phrasing. kind "dilemma": both are positive.
+const LP = {
+  CO: ["Customer Obsession", "Partez du besoin réel derrière la demande : avant de répondre, dites en une phrase ce que le client pourra faire de mieux grâce à vous."],
+  OW: ["Ownership", "Ne vous arrêtez pas à votre périmètre : pour chaque problème, dites qui en est responsable demain, et prenez-le si personne ne l'est."],
+  IS: ["Invent and Simplify", "Cherchez d'abord ce que l'on peut supprimer ou réutiliser, avant d'ajouter un outil ou une étape."],
+  AR: ["Are Right, A Lot", "Cherchez l'information qui pourrait vous donner tort, et changez d'avis ouvertement quand elle arrive."],
+  LC: ["Learn and Be Curious", "Montrez que vous allez vers les sujets que vous ne maîtrisez pas, au lieu de vous appuyer seulement sur vos acquis."],
+  HD: ["Hire and Develop the Best", "Faites grandir les autres : confiez une partie du problème à la personne concernée au lieu de le résoudre à sa place."],
+  HS: ["Insist on the Highest Standards", "Fixez un seuil de qualité avant de lancer. S'il n'est pas atteint, réduisez le périmètre et gardez le seuil."],
+  TB: ["Think Big", "Reliez la décision du jour à ce qu'elle peut devenir à l'échelle de plusieurs pays, avec les conditions pour y arriver."],
+  BA: ["Bias for Action", "Quand la décision est réversible, agissez avec l'information disponible et fixez un point de contrôle proche."],
+  FR: ["Frugality", "Raisonnez en coût complet (cloud, temps humain, maintenance) et testez d'abord l'option la moins chère."],
+  ET: ["Earn Trust", "Annoncez les mauvaises nouvelles tôt, avec les faits, votre part de responsabilité et une proposition."],
+  DD: ["Dive Deep", "Avant de conclure sur un chiffre, demandez : quel dénominateur, quel volume, et qu'est-ce qui a changé en même temps ?"],
+  HB: ["Have Backbone; Disagree and Commit", "Exprimez votre désaccord avant la décision, avec des données. Une fois la décision prise, engagez-vous à fond."],
+  DR: ["Deliver Results", "Protégez le résultat : quand un obstacle apparaît, proposez un périmètre réduit à la date prévue plutôt qu'un glissement silencieux."],
+  EB: ["Strive to be Earth's Best Employer", "Tenez compte de la charge, de la sécurité et du respect de l'équipe dans vos arbitrages, y compris sous pression."],
+  SR: ["Success and Scale Bring Broad Responsibility", "Pensez aux effets sur les personnes au-delà du projet : données personnelles, sécurité, clients, communautés."]
+};
+
+const THEMES = [
+{ id: "speed", n: 3, kind: "dilemma", fr: "Agir vite ou vérifier d'abord", p: { BA: 1 }, q: { DD: 1 },
+  note: "Dilemme entre Bias for Action et Dive Deep : les deux sont valorisés. L'important est de garder la même tendance d'une paire à l'autre.",
+  pairs: [
+  ["I would rather decide today with most of the facts than next week with all of them.", "I would rather check the data myself before I commit to a decision."],
+  ["When something is blocked, I try a first solution right away.", "When something is blocked, I look for the root cause before I try anything."],
+  ["I am comfortable acting on a good estimate.", "I am comfortable only when I have seen the underlying numbers."],
+  ["People know me for getting things moving quickly.", "People know me for finding the detail that everyone else missed."],
+  ["I prefer to start small and correct my course along the way.", "I prefer to understand the problem fully and then start."],
+  ["Waiting for one more report usually costs more than it brings.", "One more look at the figures often changes the conclusion."],
+  ["I take calculated risks to save time.", "I question a figure until I know how it was produced."],
+  ["In a new project, I launch a first test within days.", "In a new project, I spend the first days in the details of the process."],
+  ["If a choice is easy to reverse, I make it on the spot.", "Even for small choices, I like to verify the facts first."]] },
+{ id: "ambig", n: 3, kind: "trap", fr: "Avancer malgré l'ambiguïté", p: { OW: 1, DR: 1 }, q: { OW: -1, DR: -0.5 },
+  note: "Piège conditionnel : la phrase qui commence par une condition (« when plans are clear ») dit surtout que vous avancez moins bien sans elle.",
+  pairs: [
+  ["I make progress even when the goal is still being defined.", "When plans are clear, I deliver excellent work."],
+  ["If nobody has defined the next step, I define it.", "Once the next step has been defined, I carry it out carefully."],
+  ["I have often turned a vague request into a concrete plan.", "I do my best work when the request is well specified."],
+  ["Changing priorities rarely stop me from reaching the result.", "I reach my targets reliably when priorities stay stable."],
+  ["I find a way forward when resources or information are missing.", "With the right resources in place, I can be counted on."],
+  ["I set my own milestones when none exist.", "I am very good at meeting the milestones I am given."],
+  ["I keep a project moving while leaders are still debating the direction.", "I move fast as soon as leaders have agreed on the direction."],
+  ["Unclear situations are where I contribute the most.", "Structured situations are where I contribute the most."],
+  ["When my manager is unavailable, I decide and inform them afterwards.", "When my manager has confirmed the approach, I act without delay."]] },
+{ id: "dissent", n: 3, kind: "trap", fr: "Dire son désaccord", p: { HB: 1 }, q: { HB: -1 },
+  note: "Préserver l'harmonie semble positif, mais taire un désaccord important va contre Have Backbone.",
+  pairs: [
+  ["I tell a senior leader when I think a decision is wrong.", "I help the group stay united when a senior leader has a strong view."],
+  ["I raise my objections in the meeting, even if they slow it down.", "I keep meetings positive and save my objections for later."],
+  ["I would rather be challenged for speaking up than regret staying quiet.", "I would rather keep a good relationship than win an argument."],
+  ["I hold my position under pressure when the data supports it.", "I know when to let go of a point so that the team can agree."],
+  ["I have disagreed openly with people who had more authority than me.", "I trust that people with more authority have good reasons."],
+  ["If everyone agrees too quickly, I say what worries me.", "If everyone agrees, I am happy to go along."],
+  ["I say no to an important stakeholder when it is the right answer.", "I look for a way to say yes to important stakeholders."],
+  ["I bring up uncomfortable facts before a decision is made.", "I avoid creating tension just before a decision is made."],
+  ["I defend an unpopular view when I believe in it.", "I adapt my view to what most of the team thinks."]] },
+{ id: "cust", n: 3, kind: "trap", fr: "Partir du client", p: { CO: 1 }, q: { CO: -1 },
+  note: "Partir de la technologie, du plan ou de l'expertise est défendable, mais Customer Obsession demande de partir du client et de remonter.",
+  pairs: [
+  ["I start a project by watching how users do the work today.", "I start a project by listing what the technology can do."],
+  ["I change my plan when a user shows me it does not help them.", "I protect the plan so that user requests do not derail it."],
+  ["I judge my work by what it changes for the user.", "I judge my work by how well it meets the specification."],
+  ["I contact users regularly, even when nothing is wrong.", "I respond quickly when users report a problem."],
+  ["I ask why a customer wants something before I offer a solution.", "I give customers what they ask for, as fast as I can."],
+  ["User complaints are the first thing I read.", "Progress against plan is the first thing I look at."],
+  ["I would drop a feature I love if users did not need it.", "I would keep a feature I believe in until users understand its value."],
+  ["I think about the end user, even in purely internal work.", "In internal work, I focus on what my department needs."],
+  ["I make decisions by imagining the customer in the room.", "I make decisions by looking at what competitors are doing."]] },
+{ id: "scope", n: 3, kind: "trap", fr: "Agir au-delà de son périmètre", p: { OW: 1 }, q: { OW: -1 },
+  note: "Respecter les rôles paraît professionnel, mais Ownership attend que l'on ne dise jamais « ce n'est pas mon travail ».",
+  pairs: [
+  ["I fix problems that are nobody's job.", "I make sure that each problem goes to the person in charge of it."],
+  ["I stay involved after delivery to see whether the result lasts.", "After delivery, I hand over cleanly and move to the next priority."],
+  ["I feel responsible for the outcome, including the parts I do not control.", "I feel responsible for doing my own part very well."],
+  ["If I see a risk in another team's area, I act on it with them.", "If I see a risk in another team's area, I trust them to handle it."],
+  ["I think about what a decision will mean in two years.", "I concentrate on what I have been asked to deliver this quarter."],
+  ["I volunteer for work that falls between two teams.", "I prefer responsibilities to be clearly divided between teams."],
+  ["When a project fails, I look first at what I could have done.", "When a project fails, I look at which team missed its commitment."],
+  ["I act as if the whole service were mine.", "I respect the limits of my role."],
+  ["I pick up the loose ends that others leave.", "I keep my focus by leaving side issues to others."]] },
+{ id: "bar", n: 3, kind: "dilemma", fr: "Niveau d'exigence ou date de livraison", p: { HS: 1 }, q: { DR: 1 },
+  note: "Dilemme entre Highest Standards et Deliver Results. Aucune réponse n'est mauvaise : c'est la stabilité qui est lue.",
+  pairs: [
+  ["I send work back when it is good but not good enough.", "I deliver on the agreed date, even if some details can still improve."],
+  ["I would rather delay a launch than lower the quality bar.", "I would rather launch on time and improve afterwards."],
+  ["Others sometimes find my standards too high.", "Others know I always meet my deadlines."],
+  ["I notice small defects and I want them fixed.", "I notice what is slowing us down and I remove it."],
+  ["A result I am not proud of is not finished.", "A result that arrives too late has little value."],
+  ["I raise the quality expectations of the people around me.", "I keep the people around me focused on the target."],
+  ["I redo a piece of work if I know that it could be better.", "I finish a piece of work and move on to the next goal."],
+  ["Quality is the last thing I would give up under pressure.", "The deadline is the last thing I would give up under pressure."],
+  ["I set a higher bar than the one I was given.", "I reach the target I was given, whatever the obstacles."]] },
+{ id: "candor", n: 3, kind: "trap", fr: "Reconnaître ses erreurs", p: { ET: 1 }, q: { ET: -1 },
+  note: "Réparer discrètement semble efficace, mais Earn Trust attend de la transparence, même quand elle est inconfortable.",
+  pairs: [
+  ["I tell others about my mistakes, even when nobody has noticed.", "I correct my mistakes quickly so that nobody is affected."],
+  ["I share bad news as soon as I have it.", "I share bad news once I have a solution to offer."],
+  ["I openly say when I do not know something.", "I find the answer discreetly when I do not know something."],
+  ["I ask colleagues to tell me what I do badly.", "I trust colleagues to tell me if something is wrong."],
+  ["I say publicly when a failure was my responsibility.", "I handle my failures privately and learn from them."],
+  ["I would show an incomplete status rather than a reassuring one.", "I prefer to reassure stakeholders while I sort things out."],
+  ["I admit it in front of the team when a colleague was right and I was wrong.", "I adjust my position calmly when a colleague turns out to be right."],
+  ["I describe the weaknesses of my own proposal.", "I present my proposal in its best light."],
+  ["I give direct feedback, even when it is hard to hear.", "I soften feedback so that the person stays motivated."]] },
+{ id: "coach", n: 3, kind: "dilemma", fr: "Faire grandir ou faire soi-même", p: { HD: 1 }, q: { DR: 1 },
+  note: "Dilemme entre Hire and Develop et Deliver Results. Deux tendances valables : évitez surtout de passer de l'une à l'autre.",
+  pairs: [
+  ["I let a colleague learn by doing, even if it takes longer.", "I step in myself when a deadline is at risk."],
+  ["I am proudest when someone I coached succeeds.", "I am proudest when I hit a target that looked impossible."],
+  ["I give challenging work to people who are ready to grow.", "I give critical work to the people who are sure to deliver."],
+  ["I set time aside every week to help others improve.", "I set time aside every week to push my key goals forward."],
+  ["I explain how to do it rather than do it for someone.", "I do it myself when that is the fastest way to the result."],
+  ["I look for potential when I build a team.", "I look for proven results when I build a team."],
+  ["I spend time on feedback, even in busy periods.", "I protect delivery time, especially in busy periods."],
+  ["I delegate visible tasks so that others can shine.", "I take on the hardest tasks to make sure they get done."],
+  ["A project is a success if the team comes out stronger.", "A project is a success if it achieves its goals."]] },
+{ id: "frugal", n: 2, kind: "dilemma", fr: "Faire avec peu ou viser grand", p: { FR: 1 }, q: { TB: 1 },
+  note: "Dilemme entre Frugality et Think Big. Les deux coexistent chez Amazon : restez stable dans votre préférence.",
+  pairs: [
+  ["I find ways to do more with a small budget.", "I propose ideas that seem too ambitious at first."],
+  ["I question every expense, even a small one.", "I question goals that are not bold enough."],
+  ["Limited resources make me more creative.", "A big vision makes me more creative."],
+  ["I reuse what exists before I ask for more.", "I imagine what could exist before I look at what we have."],
+  ["I would rather prove an idea cheaply.", "I would rather aim for an idea that changes the business."],
+  ["I enjoy cutting costs that bring nothing to customers.", "I enjoy convincing others to think on a larger scale."]] },
+{ id: "learn", n: 2, kind: "trap", fr: "Apprendre hors de sa zone", p: { LC: 1 }, q: { LC: -1 },
+  note: "Valoriser son expertise est normal, mais Learn and Be Curious demande d'aller vers ce que l'on ne connaît pas.",
+  pairs: [
+  ["I regularly study subjects that have nothing to do with my job.", "I deepen the skills that I already use in my job."],
+  ["I choose projects in which I will be a beginner.", "I choose projects in which my experience will make a difference."],
+  ["I ask basic questions about fields I do not know.", "I rely on specialists for fields I do not know."],
+  ["I try a new tool as soon as I hear about it.", "I adopt a new tool once it has proved its value."],
+  ["I get bored when I have stopped learning.", "I feel at ease when I master what I do."],
+  ["I explore how other teams work, out of curiosity.", "I learn how other teams work when a project requires it."]] },
+{ id: "judge", n: 2, kind: "trap", fr: "Chercher à se donner tort", p: { AR: 1 }, q: { AR: -1 },
+  note: "La conviction rassure, mais Are Right, A Lot attend que l'on cherche activement à invalider ses idées.",
+  pairs: [
+  ["I look for evidence against my own opinion.", "I look for evidence that supports my recommendation."],
+  ["I change my mind in public when the facts change.", "I stay consistent with the position I have taken."],
+  ["I ask the person most likely to disagree to review my idea.", "I ask people who know the subject well to confirm my idea."],
+  ["I assume my first idea may be wrong.", "I trust my first idea; it is usually right."],
+  ["I seek out views that are very different from mine.", "I seek out views from people who think clearly, like me."],
+  ["I go back over past decisions to see where I was wrong.", "I make a decision and do not look back."]] },
+{ id: "simple", n: 2, kind: "trap", fr: "Simplifier ou suivre l'existant", p: { IS: 1 }, q: { IS: -1 },
+  note: "Appliquer un processus éprouvé est rassurant, mais Invent and Simplify attend que vous le remettiez en cause.",
+  pairs: [
+  ["I remove steps from a process, even one that works.", "I follow a process that works and make sure others do too."],
+  ["I look for ideas outside my company or industry.", "I rely on methods that have worked in my company."],
+  ["I would rather redesign a task than do it faster.", "I would rather do a task perfectly than redesign it."],
+  ["I accept being misunderstood when I try something new.", "I try something new once others are convinced."],
+  ["When a solution needs a long manual, I rethink the solution.", "When a solution is complex, I write a very clear manual."],
+  ["I ask why we do something this way at all.", "I ask how we can apply our way of working more strictly."]] },
+{ id: "wider", n: 2, kind: "dilemma", fr: "Impact au sens large ou objectif mesurable", p: { SR: 1 }, q: { DR: 1 },
+  note: "Dilemme entre Broad Responsibility et Deliver Results. Gardez la même ligne d'une formulation à l'autre.",
+  pairs: [
+  ["I consider how a project affects people outside the company.", "I consider how a project contributes to our key targets."],
+  ["I would give up part of a gain to avoid harm to a community.", "I do what it takes to reach the gain we committed to."],
+  ["I think about the unintended effects of what we build.", "I think about the measurable results of what we build."],
+  ["Being a large company means that we must be more careful.", "Being a large company means that we must deliver more."],
+  ["I raise questions about privacy and safety, even when nobody asks.", "I raise questions about targets and progress, even when nobody asks."],
+  ["I want to leave things better than I found them.", "I want to finish what I promised to finish."]] },
+{ id: "team", n: 2, kind: "dilemma", fr: "Bien-être de l'équipe ou exigence", p: { EB: 1 }, q: { HS: 1 },
+  note: "Dilemme entre Earth's Best Employer et Highest Standards : deux principes positifs, une préférence à assumer.",
+  pairs: [
+  ["I adjust the workload when I see that someone is exhausted.", "I expect excellent work, whatever the circumstances."],
+  ["I make sure that every voice is heard in the team.", "I make sure that every deliverable meets the bar."],
+  ["I care about whether my colleagues enjoy their work.", "I care about whether my colleagues produce their best work."],
+  ["A safe and respectful team comes before anything else.", "A demanding and rigorous team comes before anything else."],
+  ["I ask people how they are before I ask about the work.", "I ask people what could be better about the work."],
+  ["I create conditions in which people want to stay.", "I create conditions in which mediocre work is not accepted."]] },
+{ id: "commit", n: 2, kind: "trap", fr: "S'engager après la décision", p: { HB: 1, ET: 0.5 }, q: { HB: -1 },
+  note: "Rester prudent après une décision semble raisonnable, mais « Disagree and Commit » demande un engagement entier.",
+  pairs: [
+  ["Once a decision is made, I support it fully, even if I argued against it.", "Once a decision is made, I follow it and stay alert to signs that I was right."],
+  ["I defend the team's decision as if it were my own.", "I explain that the decision was not mine when I disagree with it."],
+  ["I give my full energy to a plan I did not choose.", "I give my full energy to a plan when I believe in it."],
+  ["After the debate, I stop debating.", "After the debate, I keep the discussion open in case people change their minds."],
+  ["I can lose an argument and still make the project succeed.", "I make a project succeed when my arguments have been taken into account."],
+  ["I commit to a decision, even if it was not my first choice.", "I commit to a decision once my concerns have been resolved."]] },
+{ id: "vision", n: 2, kind: "dilemma", fr: "Vision à long terme ou maîtrise du détail", p: { TB: 1 }, q: { DD: 1 },
+  note: "Dilemme entre Think Big et Dive Deep. Un leader fait les deux, mais votre préférence doit rester lisible.",
+  pairs: [
+  ["I like to describe where we could be in three years.", "I like to know exactly how things work today."],
+  ["I inspire others with a clear and ambitious direction.", "I convince others with precise and verified facts."],
+  ["I see opportunities across several countries at once.", "I see problems hidden in a single line of a report."],
+  ["I spend my free thinking time on what we could build next.", "I spend my free thinking time on why a number looks odd."],
+  ["Small improvements interest me less than new possibilities.", "New possibilities interest me less than solid facts."],
+  ["I connect ideas that others see as separate.", "I check details that others take for granted."]] }
+];
+
+// Interview bank: 3 slots x 3 variants. Context comes only from the profile given by the candidate.
+const INTERVIEW = [
+{ id: "I1a", slot: "I1", lp: ["CO", "HB"], q: "You currently work as a Data and AI consultant. Tell me about a time when a stakeholder asked for a specific solution and you recommended something different. What did you do, and what was the result?",
+  tip: "Choisissez une mission réelle chez Wavestone où la demande initiale n'était pas le vrai besoin. Montrez comment vous l'avez découvert et comment vous avez fait accepter l'autre voie. Vérifiez ce que vous avez le droit de dire du client." },
+{ id: "I1b", slot: "I1", lp: ["DD", "OW"], q: "You have worked on the deployment of multi-agent orchestration. Tell me about the most difficult problem you faced in that work. How did you find the root cause?",
+  tip: "Prenez un seul problème et descendez dans le détail : symptôme, hypothèses écartées, cause, correction. Distinguez clairement ce que vous avez fait de ce que l'équipe a fait." },
+{ id: "I1c", slot: "I1", lp: ["ET", "LC"], q: "Your consulting assignments have taken you into several large organisations. Describe a time when you had to earn the trust of a sceptical stakeholder. What did you do differently?",
+  tip: "Choisissez une personne précise et un moment précis. Dites ce qui la rendait sceptique, ce que vous avez écouté ou reconnu, et le signe concret qui a montré que la confiance était là." },
+{ id: "I2a", slot: "I2", lp: ["BA", "OW"], q: "You founded The Smart Aigency while working as a consultant. Tell me about an important decision you made there without having all the information you wanted. How did you decide?",
+  tip: "Expliquez ce que vous saviez, ce qui manquait et pourquoi vous n'avez pas attendu. Dites si la décision était réversible. Si le résultat est mitigé, dites-le et ajoutez ce que vous en avez appris." },
+{ id: "I2b", slot: "I2", lp: ["SR", "HS"], q: "Your company designs AI agents for wealth management advisers, who handle sensitive client information. Tell me about a specific choice you made to protect data or to limit what an agent could do.",
+  tip: "Un choix concret suffit : une donnée exclue, une action soumise à validation humaine, un test. Reliez-le aux personnes protégées. C'est le pont le plus direct avec les guardrails de WAVE." },
+{ id: "I2c", slot: "I2", lp: ["IS", "FR"], q: "As a founder, you have limited time and resources. Tell me about something you decided to simplify, to drop, or not to build. What happened next?",
+  tip: "Nommez ce que vous avez retiré et le critère utilisé. Montrez ce que ce choix a rendu possible pour vos clients conseillers. Ne citez un gain que si vous pouvez le justifier." },
+{ id: "I3a", slot: "I3", lp: ["DR", "CO"], q: "Before consulting, you were a Business Manager at Orange Business. Tell me about a commitment to a customer or a team that was at risk. What did you do to deliver it?",
+  tip: "Précisez l'engagement, ce qui le menaçait et le moment où vous avez agi. Insistez sur vos arbitrages personnels plutôt que sur les efforts collectifs, puis donnez l'issue." },
+{ id: "I3b", slot: "I3", lp: ["LC", "HD"], q: "You moved from a Business Manager role into Data and AI consulting. Tell me about a skill you had to learn quickly during that change. How did you go about it?",
+  tip: "Choisissez une compétence précise et décrivez votre méthode : première étape, erreur, déclic, première utilisation réelle. Vos certifications Claude peuvent servir de preuve, pas de réponse complète." },
+{ id: "I3c", slot: "I3", lp: ["CO", "TB"], q: "This role helps operations teams in many countries get value from AI. Tell me about one experience that has prepared you for it, and one thing you would still need to learn.",
+  tip: "Une seule expérience, bien détaillée, vaut mieux qu'un résumé de CV. Pour le point à apprendre, soyez franc et donnez votre plan : l'univers des opérations logistiques est un choix crédible si c'est le cas." }
+];
+
+/* ===== helpers ===== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const pct = x => Math.round(x * 100);
+const words = t => (t.trim().match(/\S+/g) || []).length;
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const plural = (n, w) => n + " " + w + (n > 1 ? "s" : "");
+
+const DUR = { sim: 40 * 60, style: 15 * 60, prep: 30, answer: 120 };
+const NAMES = { sim: "Work Simulation", style: "Work Style Assessment", int: "GenAI interviewer" };
+const simById = id => SIM.find(x => x.id === id);
+const slotOf = it => SLOTS.find(s => s.id === it.id.slice(0, 2));
+const intById = id => INTERVIEW.find(x => x.id === id);
+const pairOf = pid => { const [t, i] = pid.split(":"); const theme = THEMES.find(x => x.id === t); return { theme, p: theme.pairs[i][0], q: theme.pairs[i][1] }; };
+
+/* ===== storage ===== */
+let storageOK = true;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("wave." + k); return v ? JSON.parse(v) : d; } catch (e) { storageOK = false; return d; } },
+  set(k, v) { try { localStorage.setItem("wave." + k, JSON.stringify(v)); } catch (e) { storageOK = false; } },
+  del(k) { try { localStorage.removeItem("wave." + k); } catch (e) { storageOK = false; } }
+};
+const seen = store.get("seen", {});
+const markSeen = id => { if (S.marked[id]) return; S.marked[id] = 1; seen[id] = (seen[id] || 0) + 1; store.set("seen", seen); };
+// Draw n ids, always among those seen the fewest times: no repeat until a slot is exhausted.
+const draw = (ids, n) => shuffle(ids).sort((a, b) => (seen[a] || 0) - (seen[b] || 0)).slice(0, n);
+const themeIds = t => t.pairs.map((_, i) => t.id + ":" + i);
+function freshTests() {
+  const left = ids => ids.filter(i => !seen[i]).length;
+  return Math.min(...SLOTS.map(s => left(SIM.filter(i => i.id.startsWith(s.id)).map(i => i.id))), ...THEMES.map(t => Math.floor(left(themeIds(t)) / t.n)));
+}
+
+/* ===== session ===== */
+let S = null, view = "home", report = null, AUDIO = {}, rec = null, stream = null, micError = "";
+let dirty = 0;
+const save = () => { if (S) store.set("current", S); };
+const mod = () => S.mods[S.m];
+const training = () => S.mode === "train";
+
+function newSession(mode, mods) {
+  S = { id: Date.now(), date: new Date().toISOString(), mode, mods, m: 0, phase: "intro", marked: {} };
+  if (mods.includes("sim")) {
+    const ids = SLOTS.map(s => draw(SIM.filter(i => i.id.startsWith(s.id)).map(i => i.id), 1)[0]);
+    const order = {};
+    ids.forEach(id => { const o = simById(id).opts; if (o) order[id] = shuffle(o.map((_, i) => i)); });
+    S.sim = { ids, order, i: 0, ans: {}, left: DUR.sim, fb: false };
+  }
+  if (mods.includes("style")) {
+    // Rounds keep rewordings of the same theme apart.
+    const pool = THEMES.map(t => ({ id: t.id, list: draw(themeIds(t), t.n) }));
+    const ids = [];
+    for (let r = 0; r < 3; r++) {
+      let round = shuffle(pool.filter(t => t.list[r]).map(t => t.list[r]));
+      const last = ids[ids.length - 1];
+      if (last && last.split(":")[0] === round[0].split(":")[0]) round.push(round.shift());
+      ids.push(...round);
+    }
+    S.style = { ids, flip: ids.map(() => Math.random() < .5), i: 0, side: null, ans: {}, left: DUR.style, fb: false };
+  }
+  if (mods.includes("int")) S.int = { ids: ["I1", "I2", "I3"].map(s => draw(INTERVIEW.filter(q => q.slot === s).map(q => q.id), 1)[0]), i: 0, step: "prep", left: DUR.prep, input: "text", ans: {} };
+  AUDIO = {}; view = "test"; save();
+}
+
+/* ===== scoring: simulation ===== */
+const RATE = [1, .7, .3, 0, 0];
+function scoreItem(it, a) {
+  const type = slotOf(it).type;
+  if (a == null) return 0;
+  if (type === "rate") return avg(it.opts.map((o, i) => a[i] ? RATE[Math.abs(a[i] - o[1])] : 0));
+  if (type === "table") return it.opts[a][1];
+  if (type === "email") return analyseEmail(it, a).score;
+  if (Object.keys(a).length < 4) return 0;
+  let ok = 0;
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if (a[i] < a[j]) ok++;
+  return .6 * ok / 6 + (a[0] === 1 ? .2 : 0) + (a[3] === 4 ? .2 : 0);
+}
+
+const FILLERS = [/i am writing (to|in order)/i, /do(n't| not) hesitate/i, /in order to/i, /as you (may|might|probably) know/i, /\bbasically\b/i, /i just wanted/i, /kindly note/i, /at this point in time/i, /i hope this (e-?mail|message) finds you/i, /due to the fact that/i];
+function analyseEmail(it, text) {
+  const t = (text || "").trim(), n = words(t);
+  const zero = n < 15;
+  const body = t.replace(/^\s*subject\s*:.*\n?/i, "").trim();
+  const sentences = body.split(/[.!?]+\s+|\n+/).filter(s => words(s) > 2);
+  const len = sentences.length ? avg(sentences.map(words)) : 0;
+  const greet = /^(hi|hello|dear|good (morning|afternoon)|ms|mr|ciao|hey)\b/i.test(body);
+  const sign = /(regards|thanks|thank you|best|sincerely|cheers|daouda)[\s,.!]*(\n[^\n]*){0,2}\s*$/i.test(body);
+  const blocks = body.split(/\n+/).filter(s => s.trim()).length;
+  const lead = it.lead.test(body.replace(/^[^\n]{0,40}\n+/, "").split(/\s+/).slice(0, 45).join(" "));
+  const C = {};
+  const add = (k, list) => { C[k] = { score: zero ? 0 : list.reduce((s, x) => s + x[0] * x[1], 0) / 100, miss: list.filter(x => x[1] < 1).map(x => x[2]) }; };
+  add("Clarté", [[25, +lead, "Donnez le message principal dès les deux premières phrases."], [25, len <= 20 ? 1 : len <= 26 ? .5 : 0, "Raccourcissez vos phrases (" + Math.round(len) + " mots en moyenne, visez 20 au plus)."], [20, +(blocks >= 4), "Séparez les idées en paragraphes courts ou en liste."], [15, +greet, "Ajoutez une formule d'appel."], [15, +sign, "Terminez par une formule de fin et votre nom."]]);
+  const fill = FILLERS.filter(r => r.test(t)).length;
+  const base = n >= 70 && n <= 165 ? 1 : (n >= 50 && n <= 200) ? .75 : n >= 30 && n <= 260 ? .45 : .15;
+  add("Concision", [[80, base, n < 70 ? "Trop court (" + n + " mots) : il manque sans doute des informations utiles." : "Trop long (" + n + " mots) : visez 80 à 150 mots."], [20, Math.max(0, 1 - fill / 2), "Supprimez les formules creuses (« I am writing to », « do not hesitate »...)."]]);
+  add("Orientation client", [[35, Math.min(1, (t.match(/\byou(r|rs)?\b/gi) || []).length / 3), "Parlez davantage du destinataire (« you », « your team »)."], [35, +it.cust.test(t), "Dites ce que cela change concrètement pour lui ou pour ses équipes."], [30, +/(thank|sorry|apolog|understand|appreciate|realise|realize|i know)/i.test(t), "Reconnaissez sa situation, sa contrainte ou son effort."]]);
+  add("Prochaine étape", [[35, +/(\b\d{1,2}(st|nd|rd|th)?\s*(of\s*)?(january|february|march|april|may|june|july|august|september|october|november|december)\b|(monday|tuesday|wednesday|thursday|friday|tomorrow|today|tonight)|\b\d{1,2}[:.]\d\d\b)/i.test(t), "Donnez une date ou une heure."], [35, +/(could you|can you|please|would you|let me know|are you (free|available))/i.test(t), "Demandez une action précise au destinataire."], [30, +/\b(i|we)('ll| will| can| suggest| propose| recommend| would)\b/i.test(t), "Dites ce que vous ferez vous-même ensuite."]]);
+  const got = it.points.map(p => [p[0], !zero && p[1].test(t)]);
+  C["Faits essentiels"] = { score: got.filter(g => g[1]).length / got.length, miss: got.filter(g => !g[1]).map(g => "Absent ou non détecté : " + g[0] + ".") };
+  const flags = zero ? [] : it.red.filter(r => t.split(/[.!?\n]+/).some(s => r[1].test(s) && !/\b(not|cannot|no|never|without|unable)\b|n't/i.test(s.replace(/no longer our|not (negotiable|allowed|my)/gi, "")))).map(r => r[0]);
+  return { C, flags, n, score: Math.max(0, avg(Object.values(C).map(c => c.score)) - .15 * flags.length) };
+}
+
+/* ===== scoring: work style ===== */
+const closeness = (a, b) => a * b > 0 ? (a === b ? 1 : .9) : [0, 0, .4, .2, 0][Math.abs(a - b)];
+// v: -2..2, positive means pole p
+function scoreStyle(X) {
+  const lp = {}, contra = [], cons = [], trap = [], byTheme = {};
+  X.ids.forEach((pid, i) => {
+    const v = X.ans[pid]; if (!v) return;
+    const { theme } = pairOf(pid);
+    (byTheme[theme.id] = byTheme[theme.id] || []).push({ pid, v, no: i + 1 });
+    if (theme.kind === "trap") trap.push(favour(v));
+    new Set([...Object.keys(theme.p), ...Object.keys(theme.q)]).forEach(k => {
+      const w = (theme.p[k] || 0) - (theme.q[k] || 0);
+      const o = lp[k] = lp[k] || { s: 0, w: 0, n: 0 };
+      o.s += Math.abs(w) * favour(v * Math.sign(w)); o.w += Math.abs(w); o.n++;
+    });
+  });
+  Object.entries(byTheme).forEach(([t, list]) => {
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) cons.push(closeness(list[i].v, list[j].v));
+    const pos = list.filter(x => x.v > 0), neg = list.filter(x => x.v < 0);
+    if (pos.length && neg.length) {
+      const big = l => l.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0];
+      const a = big(pos), b = big(neg);
+      contra.push({ theme: THEMES.find(x => x.id === t), a, b, sev: Math.abs(a.v - b.v) });
+    }
+  });
+  const done = Object.keys(X.ans).length, share = done / X.ids.length;
+  const consistency = cons.length ? avg(cons) : 0, align = avg(trap);
+  const L = {}; Object.keys(lp).forEach(k => L[k] = lp[k].s / lp[k].w);
+  return { lp: L, contra: contra.sort((a, b) => b.sev - a.sev), consistency, align, done, trapMiss: trap.filter(x => x < .5).length, trapN: trap.length, score: (.6 * consistency + .4 * align) * share };
+}
+const favour = v => ({ "-2": 0, "-1": .25, "1": .75, "2": 1 })[v];
+
+/* ===== scoring: interview ===== */
+const STAR = ["La situation et l'enjeu sont clairs", "Mes actions personnelles sont décrites (« I », pas seulement « we »)", "Le résultat est donné", "Un fait vérifiable est cité (chiffre, date, durée)", "La réponse est assez développée"];
+function checkInterview(a) {
+  if (!a) return STAR.map(() => false);
+  if (a.audio) return a.self || STAR.map(() => false);
+  const t = a.text || "", n = words(t);
+  if (n < 15) return STAR.map(() => false);
+  return [
+    new Set((t.match(/\b(when|while|client|customer|project|team|company|goal|challenge|needed to|had to|wanted|problem|situation)\b/gi) || []).map(x => x.toLowerCase())).size >= 2,
+    (t.match(/\bI (\w+ly )?(\w+ed|built|led|made|took|spoke|wrote|ran|set|chose|found|met|sat|told|gave|brought|went|held|cut|began|showed|put|got|sent|did)\b/g) || []).length >= 3,
+    /\b(result|in the end|outcome|finally|led to|allowed|reduced|increased|improved|delivered|saved|since then|learn(ed|t))\b/i.test(t),
+    /\d|\b(two|three|four|five|six|seven|eight|nine|ten|twelve|twenty|half|weeks?|months?|days?)\b/i.test(t),
+    n >= 70
+  ];
+}
+
+/* ===== global result ===== */
+const TYPES = {
+  rate: ["Notation des réponses", "Notez chaque réponse séparément. Réservez le 5 à celle qui agit, informe et fixe la suite, et le 1 à celle qui cache un risque ou promet l'impossible. Les réponses « correctes mais incomplètes » valent 3 ou 4."],
+  rank: ["Classement des options", "Placez d'abord les extrêmes : la meilleure traite la cause et prévient les bonnes personnes, la pire cache, attend ou contourne. Départagez ensuite les deux du milieu."],
+  table: ["Lecture de tableaux", "Avant de lire les options, écrivez l'objectif et la formule. Calculez ensuite l'effet absolu, vérifiez le dénominateur et cherchez un groupe de comparaison."],
+  email: ["E-mails", "Structure à répéter : le message principal, les faits utiles au lecteur, votre recommandation, puis une demande datée. Relisez en cherchant la phrase à supprimer."]
+};
+function compute(X) {
+  const R = { lp: {} }, sim = {}, prio = [];
+  if (X.sim) {
+    const items = X.sim.ids.map(id => { const it = simById(id); return { it, type: slotOf(it).type, a: X.sim.ans[id], s: scoreItem(it, X.sim.ans[id]) }; });
+    const types = {};
+    Object.keys(TYPES).forEach(t => types[t] = avg(items.filter(i => i.type === t).map(i => i.s)));
+    items.forEach(i => i.it.lp.forEach(k => (sim[k] = sim[k] || []).push(i.s)));
+    R.sim = { items, types, score: avg(items.map(i => i.s)), blank: items.filter(i => i.a == null || i.a === "").length };
+    Object.entries(types).forEach(([t, s]) => { if (s < .75) prio.push({ kind: "type", sev: (.75 - s) * 1.3, title: TYPES[t][0] + " : " + pct(s) + " %", text: TYPES[t][1] }); });
+    if (R.sim.blank) prio.push({ kind: "time", sev: .2 + R.sim.blank / 14, title: "Gestion du temps : " + plural(R.sim.blank, "item") + " sans réponse", text: "Vous avez 14 items en 40 minutes. Visez 2 minutes par item à choix et 6 minutes par e-mail, et n'attendez pas la certitude pour valider." });
+  }
+  if (X.style) {
+    const st = R.style = scoreStyle(X.style);
+    if (st.done && st.consistency < .85) prio.push({ kind: "cons", sev: (.85 - st.consistency) * 1.5, title: "Cohérence Work Style : " + pct(st.consistency) + " %", text: "Décidez avant le test de votre tendance sur les thèmes contradictoires listés plus bas, et tenez-la quelle que soit la formulation. Gardez « Most like me » pour ce qui est vrai presque toujours." });
+    if (st.trapN && st.align < .7) prio.push({ kind: "trap", sev: (.7 - st.align) * 1.2, title: "Formulations pièges : " + st.trapMiss + " sur " + st.trapN, text: "Repérez les phrases avec condition (« when », « once », « with the right resources ») ou confort (« keep meetings positive »). Elles paraissent raisonnables mais signalent un principe plus faible. Répondez selon ce que vous faites vraiment." });
+    const left = X.style.ids.length - st.done;
+    if (left) prio.push({ kind: "time", sev: .15 + left / 40, title: "Work Style : " + plural(left, "paire") + " sans réponse", text: "Vous avez environ 22 secondes par paire. Lisez les deux phrases une fois et choisissez votre première réaction." });
+  }
+  if (X.int) {
+    const checks = X.int.ids.map(id => checkInterview(X.int.ans[id]));
+    R.int = { checks, score: avg(checks.map(c => c.filter(Boolean).length / 5)) };
+    const w = STAR.map((_, i) => checks.filter(c => c[i]).length), worst = w.indexOf(Math.min(...w));
+    if (R.int.score < .8) prio.push({ kind: "int", sev: (.8 - R.int.score) * .8, title: "Entretien : structure des réponses", text: "Point le plus souvent absent : « " + STAR[worst] + " ». Préparez trois épisodes réels avec une phrase de situation, trois actions personnelles et un résultat que vous pouvez justifier." });
+  }
+  Object.keys(LP).forEach(k => {
+    const a = sim[k] ? avg(sim[k]) : null, b = R.style && k in R.style.lp ? R.style.lp[k] : null;
+    if (a == null && b == null) return;
+    const c = a == null ? b : b == null ? a : (a + b) / 2;
+    R.lp[k] = { sim: a, style: b, all: c, n: sim[k] ? sim[k].length : 0 };
+    // A low score coming only from Work Style is relative, so it weighs less.
+    prio.push({ kind: "lp", sev: (.7 - c) * (a == null ? .6 : 1), title: LP[k][0] + " : " + pct(c) + " %", text: LP[k][1] });
+  });
+  prio.sort((a, b) => b.sev - a.sev);
+  R.prio = []; const count = {};
+  prio.forEach(p => { if (R.prio.length < 3 && (count[p.kind] || 0) < (p.kind === "lp" ? 2 : 1)) { count[p.kind] = (count[p.kind] || 0) + 1; R.prio.push(p); } });
+  prio.forEach(p => { if (R.prio.length < 3 && !R.prio.includes(p)) R.prio.push(p); });
+  return R;
+}
+
+/* ===== shared fragments ===== */
+const level = s => s >= .75 ? "good" : s >= .5 ? "mid" : "low";
+const tag = s => `<span class="tag ${level(s)}">${pct(s)} %</span>`;
+const lpNames = list => list.map(k => LP[k][0]).join(", ");
+const isNum = c => /^[€\d.,%\s-]+$/.test(c) && /\d/.test(c);
+function dataTable(t) {
+  const num = t.head.map((_, i) => t.rows.every(r => isNum(r[i])));
+  return `<div class="scroll"><table><thead><tr>${t.head.map((h, i) => `<th scope="col"${num[i] ? ' class="n"' : ""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map((c, i) => `<td${num[i] ? ' class="n"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function stimulus(it) {
+  return `<article class="panel msg" lang="en"><div class="head"><div><h2>${esc(it.subj)}</h2><p>${esc(it.from)}, ${esc(it.role)}</p></div><p>${slotOf(it).time}</p></div>
+  ${Array.isArray(it.body) ? `<div class="chat">${it.body.map(m => `<div><b>${esc(m[0])}</b>${esc(m[1])}</div>`).join("")}</div>` : `<p class="body">${esc(it.body)}</p>`}
+  ${it.table ? dataTable(it.table) : ""}${it.brief ? `<p class="brief">${esc(it.brief)}</p>` : ""}</article>`;
+}
+function correction(it, a) {
+  const type = slotOf(it).type;
+  let h = "";
+  if (type === "rate") h = `<div class="scroll"><table><thead><tr><th>Réponse</th><th class="n">Votre note</th><th class="n">Attendu</th></tr></thead><tbody>${it.opts.map((o, i) => `<tr><td lang="en">${esc(o[0])}</td><td class="n">${a && a[i] ? `<span class="tag ${["good", "mid", "low", "low", "low"][Math.abs(a[i] - o[1])]}">${a[i]}</span>` : "aucune"}</td><td class="n">${o[1]}</td></tr>`).join("")}</tbody></table></div>`;
+  if (type === "rank") h = `<div class="scroll"><table><thead><tr><th>Option</th><th class="n">Votre rang</th><th class="n">Attendu</th></tr></thead><tbody>${it.opts.map((o, i) => `<tr><td lang="en">${esc(o)}</td><td class="n">${a && a[i] ? `<span class="tag ${["good", "mid", "low", "low"][Math.abs(a[i] - i - 1)]}">${a[i]}</span>` : "aucun"}</td><td class="n">${i + 1}</td></tr>`).join("")}</tbody></table></div>`;
+  if (type === "table") h = `<div class="stack"><p>Votre réponse : <span lang="en">${a == null ? "aucune" : esc(it.opts[a][0])}</span></p><p>Réponse attendue : <strong lang="en">${esc(it.opts[0][0])}</strong></p></div>`;
+  if (type === "email") {
+    const r = analyseEmail(it, a);
+    h = `<div class="stack"><h3>Votre e-mail (${plural(r.n, "mot")})</h3><div class="mail" lang="en">${a ? esc(a) : "Aucun texte"}</div></div>
+    <div class="scroll"><table><thead><tr><th>Critère</th><th>Score</th><th>À améliorer</th></tr></thead><tbody>${Object.entries(r.C).map(([k, c]) => `<tr><td>${k}</td><td>${tag(c.score)}</td><td>${c.miss.length ? c.miss.map(esc).join("<br>") : "Rien à signaler."}</td></tr>`).join("")}</tbody></table></div>
+    ${r.flags.length ? `<p class="notice"><strong>Point d'alerte :</strong> ${r.flags.map(esc).join(" ; ")}. (15 points en moins par alerte)</p>` : ""}
+    <div class="stack"><h3>Exemple de réponse solide</h3><div class="mail" lang="en">${esc(it.model)}</div></div>
+    <p class="small soft">Analyse automatique par règles (longueur, structure, mots attendus) : elle peut manquer une reformulation. Comparez toujours avec l'exemple.</p>`;
+  }
+  return h + `<p>${esc(it.why)}</p><p class="small soft">Principes évalués : ${lpNames(it.lp)}</p>`;
+}
+
+/* ===== header and timer ===== */
+const clockRuns = () => view === "test" && S && S.phase === "run" && !(mod() !== "int" && S[mod()].fb) && !(mod() === "int" && (S.int.step === "fb" || S.int.wait));
+function header() {
+  const el = $("#bar");
+  if (view !== "test") { el.innerHTML = `<div class="bar"><strong>Simulateur Program Manager, WAVE</strong><span class="muted">Outil d'entraînement non officiel</span><span class="grow"></span>${view === "report" ? '<button data-act="home">Accueil</button>' : ""}</div>`; return; }
+  const m = mod(), X = S[m], total = X.ids.length;
+  el.innerHTML = `<div class="bar" lang="en"><strong>${NAMES[m]}</strong>${S.phase === "run" ? `<span class="muted">${{ sim: "Item", style: "Pair", int: "Question" }[m]} ${X.i + 1} of ${total}</span>` : ""}<span class="grow"></span>${S.phase === "run" ? `<span class="timer" role="timer" aria-label="Time left"></span>` : ""}<button data-act="quit">Save and exit</button></div>${S.phase === "run" ? `<div class="prog"><i style="width:${X.i / total * 100}%"></i></div>` : ""}`;
+  paintTimer();
+}
+function paintTimer() {
+  const t = $(".timer"); if (!t) return;
+  const X = S[mod()], paused = !clockRuns();
+  t.textContent = mmss(X.left) + (paused ? " (paused)" : "");
+  t.classList.toggle("low", X.left < (mod() === "int" ? 10 : 300));
+}
+let last = Date.now();
+setInterval(() => {
+  const now = Date.now(), dt = (now - last) / 1000; last = now;
+  if (!clockRuns()) return;
+  const X = S[mod()];
+  X.left -= dt; dirty += dt;
+  if (X.left <= 0) { X.left = 0; mod() === "int" ? intNext() : endModule(true); return; }
+  paintTimer();
+  if (dirty > 3) { dirty = 0; save(); }
+}, 250);
+
+/* ===== views ===== */
+function render(fresh) {
+  const key = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+  header();
+  const app = $("#app");
+  app.lang = view === "test" ? "en" : "fr";
+  app.innerHTML = view === "home" ? home() : view === "report" ? reportView() : S.phase === "intro" ? intro() : { sim: simView, style: styleView, int: intView }[mod()]();
+  if (fresh) { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
+  else if (key) { const e = app.querySelector(`[data-k="${key}"]`); if (e) e.focus({ preventScroll: true }); }
+  if (S && view === "test" && S.phase === "run" && mod() === "int" && S.int.step === "answer") { const t = $("textarea"); if (t) t.focus(); }
+}
+
+let homeSel = { mode: "exam", sim: true, style: true, int: false };
+function home() {
+  const cur = store.get("current", null), hist = store.get("history", []), fresh = freshTests();
+  const chk = (k, t, d) => `<label class="pick"><input type="checkbox" data-sel="${k}" ${homeSel[k] ? "checked" : ""}><span><strong>${t}</strong><br><span class="soft small">${d}</span></span></label>`;
+  const rad = (k, t, d) => `<label class="pick"><input type="radio" name="mode" data-mode="${k}" ${homeSel.mode === k ? "checked" : ""}><span><strong>${t}</strong><br><span class="soft small">${d}</span></span></label>`;
+  return `<div class="page"><div class="stack"><h1>Préparez l'évaluation en ligne, Program Manager WAVE</h1>
+  <p class="lede">Le test est en anglais, la correction en français. Les scénarios, les personnes et les chiffres sont fictifs. Les réponses attendues sont une interprétation des Leadership Principles, pas le barème d'Amazon.</p></div>
+  ${storageOK ? "" : `<p class="notice">Ce navigateur bloque la sauvegarde locale : vos scores ne seront pas conservés.</p>`}
+  ${cur ? `<section class="panel row"><div style="flex:1;min-width:240px"><h2>Test en cours</h2><p class="soft">${cur.mode === "exam" ? "Mode examen" : "Mode entraînement"}, commencé le ${dateFr(cur.date)}. Vous êtes au module ${NAMES[cur.mods[cur.m]]}.</p></div><button class="btn" data-act="drop">Abandonner</button><button class="btn main" data-act="resume">Reprendre</button></section>` : ""}
+  <section class="panel stack" style="gap:22px"><div class="two"><fieldset><legend>Modules</legend>
+  ${chk("sim", "Work Simulation", "40 min, 14 items dont 2 e-mails")}${chk("style", "Work Style Assessment", "15 min, 40 paires d'affirmations")}${chk("int", "GenAI interviewer (optionnel)", "3 questions, 30 s de préparation et 2 min de réponse")}</fieldset>
+  <fieldset><legend>Mode</legend>${rad("exam", "Examen", "Aucun retour avant la fin")}${rad("train", "Entraînement", "Correction après chaque item, chronomètre en pause pendant la lecture")}</fieldset></div>
+  <div class="row"><button class="btn main" data-act="start">Commencer le test</button><span class="soft small">${fresh > 0 ? "Tests possibles sans revoir un item : " + fresh : "Toutes les questions ont été vues : le tirage reprend les moins vues."}</span></div></section>
+  <section class="stack"><h2>Historique</h2>${hist.length ? `<div class="panel scroll" style="padding:0"><table><thead><tr><th>Date</th><th>Mode</th><th class="n">Simulation</th><th class="n">Work Style</th><th class="n">Cohérence</th><th class="n">Entretien</th><th></th></tr></thead><tbody>${hist.map(h => `<tr><td>${dateFr(h.S.date)}</td><td>${h.S.mode === "exam" ? "Examen" : "Entraînement"}</td>${["sim", "style", "cons", "int"].map(k => `<td class="n">${h.sum[k] == null ? "non passé" : h.sum[k] + " %"}</td>`).join("")}<td><button class="btn small" data-act="open" data-v="${h.S.id}">Voir le rapport</button></td></tr>`).join("")}</tbody></table></div><div><button class="btn small" data-act="clear">Effacer l'historique</button></div>` : `<p class="soft">Vos scores apparaîtront ici après votre premier test.</p>`}</section></div>`;
+}
+const dateFr = d => new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+function intro() {
+  const m = mod(), X = S[m];
+  const T = {
+    sim: `<p>You are a Program Manager in WAVE, a team in International Operations that builds AI tools for sites, transport and planning teams outside the United States. You will work through one day of emails, chats and data.</p><ul><li>14 items in 40 minutes, including two short emails to write.</li><li>Rate responses from 1 (very ineffective) to 5 (very effective), rank options, or choose one decision.</li><li>You cannot go back to a previous item.</li><li>A calculator, pen and paper are useful for the data items.</li></ul>`,
+    style: `<p>You will see 40 pairs of statements. For each pair, choose the statement that describes you better, then say whether it is <strong>more like me</strong> or <strong>most like me</strong>.</p><ul><li>You have 15 minutes, about 22 seconds per pair.</li><li>There is always a choice to make, even when both statements fit.</li><li>Keyboard: A or B, then 1 (more) or 2 (most).</li></ul>`,
+    int: `<p>You will answer three questions about your experience. For each one, you have 30 seconds to prepare and 2 minutes to answer. The answer starts automatically when the preparation ends.</p><ul><li>Use real examples and only facts you can support.</li><li>Audio stays in this browser tab. It is lost if you reload or close the page.</li></ul><fieldset style="margin-top:8px"><legend>How do you want to answer?</legend><label class="pick"><input type="radio" name="inp" data-input="text" ${X.input === "text" ? "checked" : ""}><span>Type my answers</span></label><label class="pick"><input type="radio" name="inp" data-input="audio" ${X.input === "audio" ? "checked" : ""}><span>Record my voice</span></label></fieldset>${micError ? `<p class="notice" role="alert">${micError}</p>` : ""}`
+  }[m];
+  const started = X.i > 0 || (X.left < DUR[m]);
+  return `<div class="page" style="max-width:760px"><section class="panel stack" style="gap:18px"><h1>${NAMES[m]}</h1>${T}<div class="row"><button class="btn main" data-act="begin">${started ? "Continue" : "Start the timer"}</button>${S.mods.length > 1 ? `<span class="soft small">Module ${S.m + 1} of ${S.mods.length}</span>` : ""}</div></section></div>`;
+}
+
+function simReady(it, a) {
+  const t = slotOf(it).type;
+  if (a == null) return false;
+  return t === "table" ? true : t === "email" ? words(a) > 0 : Object.keys(a).length === 4;
+}
+function simView() {
+  const X = S.sim, it = simById(X.ids[X.i]), a = X.ans[it.id], type = slotOf(it).type, ord = X.order[it.id];
+  markSeen(it.id);
+  const box = SLOTS.map((s, n) => { const o = simById(X.ids[n]); return `<li class="${n === X.i ? "on" : ""}"${n === X.i ? ' aria-current="true"' : ""}><span>${s.time}</span><div>${n <= X.i ? `<b>${esc(o.from)}</b><span>${n < X.i ? "Done: " : ""}${esc(o.subj)}</span>` : "<span>Not received yet</span>"}</div></li>`; }).join("");
+  let body = "";
+  if (type === "rate" || type === "rank") {
+    const vals = type === "rate" ? [1, 2, 3, 4, 5] : [1, 2, 3, 4];
+    const txt = i => type === "rate" ? it.opts[i][0] : it.opts[i];
+    body = `<div class="ends small"><span${type === "rank" ? ' style="width:186px"' : ""}>${type === "rate" ? "<em>Very ineffective</em><em>Very effective</em>" : "<em>Best</em><em>Worst</em>"}</span></div>` + ord.map(i => `<div class="opt"><p>${esc(txt(i))}</p><div class="scale" role="group" aria-label="${type === "rate" ? "Effectiveness" : "Rank"}">${vals.map(v => `<button data-act="val" data-i="${i}" data-v="${v}" data-k="${i}-${v}" aria-pressed="${!!a && a[i] === v}" aria-label="${type === "rate" ? "Rating" : "Rank"} ${v}">${v}</button>`).join("")}</div></div>`).join("");
+  } else if (type === "table") body = `<div class="stack" style="margin-top:14px">${ord.map(i => `<button class="choice" data-act="choose" data-i="${i}" data-k="c${i}" aria-pressed="${a === i}">${esc(it.opts[i][0])}</button>`).join("")}</div>`;
+  else body = `<div class="stack" style="margin-top:14px"><textarea data-input-for="${it.id}" aria-label="Your email" spellcheck="false" placeholder="Subject: ...">${esc(a || "")}</textarea><p class="small soft" id="wc">${words(a || "")} words</p></div>`;
+  const lastItem = X.i === X.ids.length - 1;
+  return `<div class="desk"><nav class="inbox" aria-label="Inbox"><h2>Inbox</h2><ol>${box}</ol></nav><div class="work">${stimulus(it)}
+  ${X.fb ? `<section class="fb" lang="fr" role="status"><div class="row"><h2>Correction</h2>${tag(scoreItem(it, a))}</div>${correction(it, a)}<div class="row end"><button class="btn main" data-act="simnext">${lastItem ? "Terminer le module" : "Item suivant"}</button></div></section>`
+    : `<section class="panel"><h3>${esc(it.q)}</h3>${body}<div class="row end" style="margin-top:18px"><button class="btn main" id="go" data-act="simok" data-k="go" ${simReady(it, a) ? "" : "disabled"}>${training() ? "Check my answer" : lastItem ? "Finish module" : "Submit and continue"}</button></div></section>`}</div></div>`;
+}
+
+function styleView() {
+  const X = S.style, pid = X.ids[X.i], { theme, p, q } = pairOf(pid), flip = X.flip[X.i], v = X.ans[pid];
+  markSeen(pid);
+  const A = flip ? q : p, B = flip ? p : q;
+  const side = X.side || (v ? ((v > 0) !== flip ? "A" : "B") : null);
+  const str = !X.side && v ? Math.abs(v) : 0;
+  const card = (s, t) => `<button class="choice" data-act="side" data-v="${s}" data-k="s${s}" aria-pressed="${side === s}" ${X.fb ? "disabled" : ""}><b>${s}</b><span>${esc(t)}</span></button>`;
+  let fb = "";
+  if (X.fb) {
+    const prev = X.ids.slice(0, X.i).filter(x => x.startsWith(theme.id + ":") && X.ans[x]);
+    const clash = prev.filter(x => X.ans[x] * v < 0);
+    const poles = o => Object.entries(o).map(([k, w]) => LP[k][0] + (w < 0 ? " (signal faible)" : "")).join(", ");
+    fb = `<section class="fb" lang="fr" role="status"><div class="row"><h2>${esc(theme.fr)}</h2><span class="tag ${theme.kind === "dilemma" ? "mid" : v > 0 ? "good" : "low"}">${theme.kind === "dilemma" ? "Dilemme" : v > 0 ? "Piège évité" : "Piège"}</span></div><p>A : ${poles(flip ? theme.q : theme.p)}<br>B : ${poles(flip ? theme.p : theme.q)}</p><p>${esc(theme.note)}</p>
+    <p><strong>${!prev.length ? "Ce thème reviendra sous une autre forme." : clash.length ? "Contradiction avec la paire " + (X.ids.indexOf(clash[0]) + 1) + ", sur le même thème." : "Réponse cohérente avec vos choix précédents sur ce thème."}</strong></p><div class="row end"><button class="btn main" data-act="stylenext" data-k="sn">${X.i === X.ids.length - 1 ? "Terminer le module" : "Paire suivante"}</button></div></section>`;
+  }
+  return `<div class="page"><h1 style="font-size:1.25rem">Which statement describes you better?</h1><div class="pair">${card("A", A)}${card("B", B)}</div>
+  ${X.fb ? fb : `<div class="much" role="group" aria-label="How much like you">${[1, 2].map(n => `<button class="btn" data-act="much" data-v="${n}" data-k="m${n}" aria-pressed="${str === n}" ${side ? "" : "disabled"}>${n === 1 ? "More like me" : "Most like me"}</button>`).join("")}</div>
+  <div class="row">${X.i && !training() ? '<button class="btn" data-act="styleback">Previous pair</button>' : ""}<span class="soft small">${side ? "" : "Choose A or B first."}</span></div>`}</div>`;
+}
+
+function intView() {
+  const X = S.int, it = intById(X.ids[X.i]);
+  markSeen(it.id);
+  const a = X.ans[it.id] || {};
+  const lastQ = X.i === X.ids.length - 1;
+  let h = "";
+  if (X.step === "prep") h = `<p>Preparation time. ${X.input === "audio" ? "Recording" : "Your answer"} starts automatically in 30 seconds.</p><div><button class="btn main" data-act="intnext">Start answering now</button></div>`;
+  if (X.step === "answer") h = X.input === "audio" ? `<p role="status"><strong>Recording.</strong> Speak in English, for up to 2 minutes.</p><div><button class="btn main" data-act="intnext">Finish my answer</button></div>` : `<textarea data-int="${it.id}" aria-label="Your answer" spellcheck="false">${esc(a.text || "")}</textarea><div class="row"><button class="btn main" data-act="intnext">Submit my answer</button><span class="small soft" id="wc">${words(a.text || "")} words</span></div>`;
+  if (X.step === "fb") h = `<section class="fb" lang="fr" role="status">${intFeedback(it, X.ans[it.id], X.i)}<div class="row end"><button class="btn main" data-act="intgo">${lastQ ? "Terminer le module" : "Question suivante"}</button></div></section>`;
+  return `<div class="page" style="max-width:820px"><section class="panel stack" style="gap:20px"><h1 style="font-size:1.35rem">${esc(it.q)}</h1>${h}</section></div>`;
+}
+function intFeedback(it, a, i) {
+  const c = checkInterview(a), url = AUDIO[it.id];
+  return `<h2>Retour sur votre réponse</h2>${a && a.audio ? `${url ? `<audio controls src="${url}"></audio>` : `<p class="soft">L'enregistrement n'est plus disponible : il n'est gardé que pendant la session.</p>`}<fieldset><legend>Réécoutez-vous et cochez ce qui est présent</legend>${STAR.map((s, n) => `<label class="pick"><input type="checkbox" data-self="${i}" data-n="${n}" ${c[n] ? "checked" : ""}><span>${s}</span></label>`).join("")}</fieldset>`
+    : `<div class="mail" lang="en">${a && a.text ? esc(a.text) : "Aucune réponse"}</div><ul class="checks">${STAR.map((s, n) => `<li><span class="tag ${c[n] ? "good" : "low"}">${c[n] ? "Présent" : "Absent"}</span><span>${s}</span></li>`).join("")}</ul><p class="small soft">Détection automatique par mots-clés : fiez-vous aussi à votre relecture.</p>`}
+  <p>${esc(it.tip)}</p><p class="small soft">Principes visés : ${lpNames(it.lp)}</p>`;
+}
+
+function reportView() {
+  const X = report, R = compute(X);
+  const sum = (t, s) => `<div><span>${t}</span><b>${pct(s)} %</b></div>`;
+  const meter = s => s == null ? '<span class="soft">non évalué</span>' : `<div class="meter"><i><u style="width:${pct(s)}%"></u></i><span>${pct(s)} %</span></div>`;
+  const lps = Object.entries(R.lp).sort((a, b) => a[1].all - b[1].all);
+  let h = `<div class="page"><div class="stack"><h1>Votre rapport</h1><p class="soft">${X.mode === "exam" ? "Mode examen" : "Mode entraînement"}, ${dateFr(X.date)}</p></div>
+  <section class="panel sums">${R.sim ? sum("Work Simulation", R.sim.score) : ""}${R.style ? sum("Work Style", R.style.score) + sum("Indice de cohérence", R.style.consistency) : ""}${R.int ? sum("Entretien", R.int.score) : ""}</section>
+  ${R.prio.length ? `<section class="panel stack" style="gap:16px"><h2>Vos 3 points à travailler en priorité</h2><ol class="prio">${R.prio.map(p => `<li><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p></li>`).join("")}</ol></section>` : ""}`;
+  if (lps.length) h += `<section class="stack"><h2>Score par Leadership Principle</h2><p class="lede small">Du plus faible au plus fort. Dans le Work Style, choisir un principe en écarte parfois un autre : un score bas y signifie « moins souvent choisi », pas « mauvais ».</p><div class="panel scroll" style="padding:0"><table><thead><tr><th>Principe</th><th>Simulation</th><th>Work Style</th><th>Ensemble</th></tr></thead><tbody>${lps.map(([k, v]) => `<tr><td>${LP[k][0]}</td><td>${meter(v.sim)}</td><td>${meter(v.style)}</td><td>${meter(v.all)}</td></tr>`).join("")}</tbody></table></div></section>`;
+  if (R.sim) {
+    h += `<section class="stack"><h2>Work Simulation, item par item</h2><p class="soft small">${Object.entries(R.sim.types).map(([t, s]) => TYPES[t][0] + " : " + pct(s) + " %").join(" · ")}</p>${R.sim.items.map((x, n) => `<details><summary>${tag(x.s)}${n + 1}. ${esc(slotOf(x.it).theme)} : <span lang="en">${esc(x.it.subj)}</span></summary><div>${stimulus(x.it)}<p lang="en"><strong>${esc(x.it.q)}</strong></p>${correction(x.it, x.a)}</div></details>`).join("")}</section>`;
+  }
+  if (R.style) {
+    const st = R.style, weak = Object.entries(st.lp).filter(e => e[1] < .45).sort((a, b) => a[1] - b[1]);
+    const say = o => { const p = pairOf(o.pid); return `« <span lang="en">${esc(o.v > 0 ? p.p : p.q)}</span> » (paire ${o.no}, <span lang="en">${Math.abs(o.v) === 2 ? "most" : "more"} like me</span>)`; };
+    h += `<section class="stack"><h2>Work Style</h2><div class="panel stack" style="gap:20px">
+    <div class="stack"><h3>Cohérence : ${pct(st.consistency)} %</h3><p>${!st.done ? "Aucune réponse enregistrée." : st.consistency >= .85 ? "Vos réponses restent stables quand un thème revient sous une autre forme." : st.consistency >= .7 ? "Votre profil est lisible, avec quelques hésitations sur les reformulations." : "Vos réponses changent souvent de sens selon la formulation. Des réponses au hasard donneraient environ 58 %."} ${st.done < X.style.ids.length ? "Paires répondues : " + st.done + " sur " + X.style.ids.length + "." : ""}</p></div>
+    <div class="stack"><h3>Contradictions détectées : ${st.contra.length}</h3>${st.contra.length ? `<ul class="contra">${st.contra.map(c => `<li><strong>${esc(c.theme.fr)}</strong><br>${say(c.a)}<br>${say(c.b)}</li>`).join("")}</ul>` : "<p>Aucune.</p>"}</div>
+    <div class="stack"><h3>Formulations pièges choisies : ${st.trapMiss} sur ${st.trapN}</h3>${[...new Set(X.style.ids.filter(p => X.style.ans[p] < 0 && pairOf(p).theme.kind === "trap").map(p => pairOf(p).theme))].map(t => `<p><strong>${esc(t.fr)}.</strong> ${esc(t.note)}</p>`).join("") || "<p>Vous les avez toutes évitées.</p>"}</div>
+    <div class="stack"><h3>Principes sur lesquels vous paraissez faible</h3>${weak.length ? `<ul class="contra">${weak.map(([k, s]) => `<li><strong>${LP[k][0]}</strong> (${pct(s)} %). ${esc(LP[k][1])}</li>`).join("")}</ul>` : "<p>Aucun principe sous 45 %.</p>"}</div></div></section>`;
+  }
+  if (X.int) h += `<section class="stack"><h2>Entretien GenAI</h2>${X.int.ids.map((id, i) => `<div class="panel stack" style="gap:14px"><h3 lang="en">${esc(intById(id).q)}</h3>${intFeedback(intById(id), X.int.ans[id], i)}</div>`).join("")}</section>`;
+  return h + `<div class="row"><button class="btn main" data-act="home">Revenir à l'accueil</button></div></div>`;
+}
+
+/* ===== flow ===== */
+function endModule() {
+  stopMic();
+  if (S.m < S.mods.length - 1) { S.m++; S.phase = "intro"; save(); return render(true); }
+  delete S.marked;
+  report = S; S = null; store.del("current"); archive(report); view = "report"; render(true);
+}
+function archive(X) {
+  const R = compute(X), hist = store.get("history", []).filter(h => h.S.id !== X.id);
+  hist.push({ S: X, sum: { sim: R.sim ? pct(R.sim.score) : null, style: R.style ? pct(R.style.score) : null, cons: R.style ? pct(R.style.consistency) : null, int: R.int ? pct(R.int.score) : null } });
+  store.set("history", hist.sort((a, b) => b.S.id - a.S.id).slice(0, 40));
+}
+function step(X) { if (X.i >= X.ids.length - 1) return endModule(); X.i++; X.fb = false; X.side = null; save(); render(true); }
+
+/* ===== interview ===== */
+async function openMic() {
+  try {
+    if (!navigator.mediaDevices || !window.MediaRecorder) throw 0;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true }); return true;
+  } catch (e) { micError = "The microphone is not available. Check the browser permission, or type your answers."; S.int.input = "text"; return false; }
+}
+function stopMic() { stopRec(); if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+function startRec(id) {
+  const chunks = []; rec = new MediaRecorder(stream);
+  const r = rec; r.ondataavailable = e => chunks.push(e.data);
+  r.onstop = () => { AUDIO[id] = URL.createObjectURL(new Blob(chunks, { type: r.mimeType })); if (view === "report" || (view === "test" && S.phase === "run" && mod() === "int" && S.int.step === "fb")) render(); };
+  r.start();
+}
+function stopRec() { if (rec && rec.state !== "inactive") rec.stop(); rec = null; }
+function intNext() {
+  const X = S.int, id = X.ids[X.i];
+  if (X.step === "prep") {
+    X.step = "answer"; X.left = DUR.answer;
+    if (X.input === "audio") { X.ans[id] = { audio: true, self: STAR.map(() => false) }; startRec(id); } else X.ans[id] = { text: "" };
+    save(); return render(true);
+  }
+  if (X.step === "answer") {
+    if (X.input === "audio") { X.ans[id].self[4] = DUR.answer - X.left >= 60; stopRec(); }
+    if (training()) { X.step = "fb"; save(); return render(true); }
+  }
+  intGo();
+}
+function intGo() { const X = S.int; if (X.i >= X.ids.length - 1) return endModule(); X.i++; X.step = "prep"; X.left = DUR.prep; save(); render(true); }
+
+/* ===== events ===== */
+const ACT = {
+  async start() {
+    const mods = ["sim", "style", "int"].filter(k => homeSel[k]);
+    if (!mods.length) return alert("Choisissez au moins un module.");
+    if (store.get("current", null) && !confirm("Un test est en cours. Le remplacer par un nouveau ?")) return;
+    newSession(homeSel.mode, mods); render(true);
+  },
+  resume() { S = store.get("current", null); S.phase = "intro"; view = "test"; if (mod() === "int" && S.int.step === "answer") { S.int.step = "prep"; S.int.left = DUR.prep; } render(true); },
+  drop() { if (confirm("Abandonner le test en cours ? Il ne sera pas noté.")) { store.del("current"); render(); } },
+  async begin() {
+    micError = "";
+    if (mod() === "int" && S.int.input === "audio" && !stream) { const s = S; const ok = await openMic(); if (S !== s || view !== "test") return stopMic(); if (!ok) return render(); }
+    last = Date.now(); S.phase = "run"; save(); render(true);
+  },
+  quit() { save(); stopMic(); S = null; view = "home"; render(true); },
+  home() { view = "home"; report = null; render(true); },
+  open(d) { const h = store.get("history", []).find(x => String(x.S.id) === d.v); if (h) { report = h.S; view = "report"; render(true); } },
+  clear() { if (confirm("Effacer tous les scores et la liste des questions déjà vues ?")) { store.del("history"); store.del("seen"); Object.keys(seen).forEach(k => delete seen[k]); render(); } },
+  val(d) {
+    const X = S.sim, id = X.ids[X.i], a = X.ans[id] = X.ans[id] || {}, v = +d.v;
+    if (slotOf(simById(id)).type === "rank") Object.keys(a).forEach(k => { if (a[k] === v) delete a[k]; });
+    a[d.i] = v; save(); render();
+  },
+  choose(d) { const X = S.sim; X.ans[X.ids[X.i]] = +d.i; save(); render(); },
+  simok() { const X = S.sim; if (training()) { X.fb = true; save(); render(); const f = $(".fb"); f.scrollIntoView({ block: "start" }); window.scrollBy(0, -70); } else step(X); },
+  simnext() { step(S.sim); },
+  side(d) { S.style.side = d.v; render(); },
+  much(d) {
+    const X = S.style, pid = X.ids[X.i], flip = X.flip[X.i], v = X.ans[pid];
+    const side = X.side || (v ? ((v > 0) !== flip ? "A" : "B") : null); if (!side) return;
+    X.ans[pid] = ((side === "A") !== flip ? 1 : -1) * d.v; X.side = null;
+    if (training()) { X.fb = true; save(); render(); $('[data-act="stylenext"]').focus(); } else step(X);
+  },
+  stylenext() { step(S.style); },
+  styleback() { const X = S.style; X.i--; X.side = null; save(); render(true); },
+  intnext: intNext, intgo: intGo
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) ACT[b.dataset.act](b.dataset); });
+document.addEventListener("input", e => {
+  const d = e.target.dataset;
+  if (d.inputFor) { S.sim.ans[d.inputFor] = e.target.value; $("#go").disabled = !words(e.target.value); $("#wc").textContent = words(e.target.value) + " words"; dirty += 1; }
+  if (d.int) { S.int.ans[d.int].text = e.target.value; $("#wc").textContent = words(e.target.value) + " words"; dirty += 1; }
+});
+document.addEventListener("change", e => {
+  const d = e.target.dataset;
+  if (d.sel) homeSel[d.sel] = e.target.checked;
+  if (d.mode) homeSel.mode = d.mode;
+  if (d.input) S.int.input = d.input;
+  if (d.self) { const X = view === "report" ? report : S; X.int.ans[X.int.ids[d.self]].self[d.n] = e.target.checked; if (view === "report") { archive(X); const y = scrollY; render(); scrollTo(0, y); } else save(); }
+});
+document.addEventListener("keydown", e => {
+  if (view !== "test" || !S || S.phase !== "run" || mod() !== "style" || S.style.fb || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === "a" || k === "b") ACT.side({ v: k.toUpperCase() });
+  if (k === "1" || k === "2") ACT.much({ v: +k });
+});
+window.addEventListener("beforeunload", save);
+render(true);
+
+</script>
+</body>
+</html>
